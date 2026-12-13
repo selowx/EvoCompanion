@@ -1,0 +1,266 @@
+using EvoCompanion.Core.Input;
+using EvoCompanion.Core.Telemetry;
+
+namespace EvoCompanion.Modules.Tcu.Logic;
+
+public sealed class OverrideStateMachine
+{
+    public const double YieldNeutralReleaseSeconds = 0.30;
+
+    private static readonly string[] GateInputIds =
+    [
+        "tcu.gate_R", "tcu.gate_1", "tcu.gate_2", "tcu.gate_3",
+        "tcu.gate_4", "tcu.gate_5", "tcu.gate_6", "tcu.gate_7"
+    ];
+
+    private TcuState _state = TcuState.Auto;
+    private TcuState _previousActiveState = TcuState.Auto;
+    private double _manualUntil = double.NegativeInfinity;
+    private double _allGatesReleasedSince = double.PositiveInfinity;
+    private int _lastObservedGear = int.MinValue;
+
+    public TcuState State => _state;
+
+    public bool Update(
+        double time,
+        in TelemetryFrame frame,
+        in ConditionedSignals signals,
+        IReadOnlyList<LogicalInputEvent> inputs,
+        IInputState inputState,
+        TcuSettings settings,
+        bool executorPendingOrRecent,
+        ref TcuSelector selector,
+        ref TcuMode mode,
+        out bool modeChanged,
+        out bool enteredSuspended,
+        out bool enteredYieldH)
+    {
+        modeChanged = false;
+        enteredSuspended = false;
+        enteredYieldH = false;
+
+        var shouldSuspend = frame.Status != GameStatus.Live ||
+            !frame.IsFresh ||
+            (settings.SuspendInPit && frame.InPit);
+
+        if (shouldSuspend)
+        {
+            if (_state != TcuState.Suspended)
+            {
+                _previousActiveState = _state;
+                _state = TcuState.Suspended;
+                enteredSuspended = true;
+            }
+
+            _lastObservedGear = frame.Gear;
+            return false;
+        }
+
+        if (_state == TcuState.Suspended)
+        {
+            _state = _previousActiveState == TcuState.Suspended ? TcuState.Auto : _previousActiveState;
+            _lastObservedGear = frame.Gear;
+        }
+
+        var paddlePressed = false;
+        var manualTogglePressed = false;
+        var modeCyclePressed = false;
+
+        for (var i = 0; i < inputs.Count; i++)
+        {
+            var ev = inputs[i];
+            if (ev.Type != LogicalInputEventType.Pressed)
+            {
+                continue;
+            }
+
+            if (string.Equals(ev.Id, "tcu.paddle_up", StringComparison.Ordinal) ||
+                string.Equals(ev.Id, "tcu.paddle_down", StringComparison.Ordinal))
+            {
+                paddlePressed = true;
+            }
+            else if (string.Equals(ev.Id, "tcu.manual_toggle", StringComparison.Ordinal))
+            {
+                manualTogglePressed = true;
+            }
+            else if (string.Equals(ev.Id, "tcu.mode_cycle", StringComparison.Ordinal))
+            {
+                modeCyclePressed = true;
+            }
+        }
+
+        if (modeCyclePressed)
+        {
+            mode = mode switch
+            {
+                TcuMode.Comfort => TcuMode.Sport,
+                TcuMode.Sport => TcuMode.Track,
+                _ => TcuMode.Comfort
+            };
+            selector = mode switch
+            {
+                TcuMode.Sport => TcuSelector.S,
+                TcuMode.Track => TcuSelector.T,
+                _ => TcuSelector.D
+            };
+            modeChanged = true;
+        }
+
+        if (manualTogglePressed)
+        {
+            if (_state == TcuState.ManualLocked)
+            {
+                _state = TcuState.Auto;
+            }
+            else if (_state is TcuState.Auto or TcuState.ManualTemp ||
+                     (_state == TcuState.YieldH && settings.YieldResume == YieldResumeMode.Toggle && !IsAnyGateHeld(inputState)))
+            {
+                _state = _state == TcuState.YieldH ? TcuState.Auto : TcuState.ManualLocked;
+            }
+        }
+
+        // H-shifter modes
+        if (settings.HShifterMode == HShifterMode.AutoYield)
+        {
+            if (IsAnyGateHeld(inputState))
+            {
+                _allGatesReleasedSince = double.PositiveInfinity;
+                if (_state != TcuState.YieldH)
+                {
+                    _state = TcuState.YieldH;
+                    enteredYieldH = true;
+                }
+            }
+            else if (_state == TcuState.YieldH)
+            {
+                if (double.IsPositiveInfinity(_allGatesReleasedSince))
+                {
+                    _allGatesReleasedSince = time;
+                }
+
+                if (settings.YieldResume == YieldResumeMode.AutoNeutral &&
+                    time - _allGatesReleasedSince >= YieldNeutralReleaseSeconds)
+                {
+                    _state = TcuState.Auto;
+                    _allGatesReleasedSince = double.PositiveInfinity;
+                }
+            }
+        }
+        else if (settings.HShifterMode == HShifterMode.Prnd)
+        {
+            var gateMap = settings.PrndGateMap ?? TcuSettings.CreateDefaultPrndMap();
+            var matchedGate = false;
+            for (var i = 0; i < GateInputIds.Length; i++)
+            {
+                var gateId = GateInputIds[i];
+                if (inputState.IsHeld(gateId) && gateMap.TryGetValue(gateId, out var mapped))
+                {
+                    matchedGate = true;
+                    if (selector != mapped)
+                    {
+                        selector = mapped;
+                        ApplySelectorToModeAndState(mapped, ref mode, ref modeChanged);
+                    }
+                    else if (mapped == TcuSelector.M && _state != TcuState.ManualLocked)
+                    {
+                        _state = TcuState.ManualLocked;
+                    }
+
+                    break;
+                }
+            }
+
+            if (!matchedGate && settings.PrndNeutral == PrndNeutralBehavior.Neutral)
+            {
+                selector = TcuSelector.N;
+                if (_state == TcuState.ManualLocked)
+                {
+                    _state = TcuState.Auto;
+                }
+            }
+        }
+
+        // Paddle override
+        if (paddlePressed)
+        {
+            if (_state == TcuState.Auto)
+            {
+                _state = TcuState.ManualTemp;
+                _manualUntil = time + settings.ManualTimeoutSeconds;
+            }
+            else if (_state == TcuState.ManualTemp)
+            {
+                _manualUntil = time + settings.ManualTimeoutSeconds;
+            }
+        }
+
+        // Unexpected telemetry gear change (unbound paddles / keyboard)
+        if (_state == TcuState.Auto &&
+            _lastObservedGear != int.MinValue &&
+            frame.Gear != _lastObservedGear &&
+            !executorPendingOrRecent)
+        {
+            _state = TcuState.ManualTemp;
+            _manualUntil = time + settings.ManualTimeoutSeconds;
+        }
+
+        // ManualTemp expiry -> back to Auto only when not cornering and not braking
+        if (_state == TcuState.ManualTemp &&
+            time >= _manualUntil &&
+            !signals.Cornering &&
+            !signals.Braking)
+        {
+            _state = TcuState.Auto;
+        }
+
+        _lastObservedGear = frame.Gear;
+        return _state == TcuState.Auto;
+    }
+
+    public void Reset()
+    {
+        _state = TcuState.Auto;
+        _previousActiveState = TcuState.Auto;
+        _manualUntil = double.NegativeInfinity;
+        _allGatesReleasedSince = double.PositiveInfinity;
+        _lastObservedGear = int.MinValue;
+    }
+
+    private void ApplySelectorToModeAndState(TcuSelector selector, ref TcuMode mode, ref bool modeChanged)
+    {
+        switch (selector)
+        {
+            case TcuSelector.D:
+                if (mode != TcuMode.Comfort) { mode = TcuMode.Comfort; modeChanged = true; }
+                if (_state == TcuState.ManualLocked) _state = TcuState.Auto;
+                break;
+            case TcuSelector.S:
+                if (mode != TcuMode.Sport) { mode = TcuMode.Sport; modeChanged = true; }
+                if (_state == TcuState.ManualLocked) _state = TcuState.Auto;
+                break;
+            case TcuSelector.T:
+                if (mode != TcuMode.Track) { mode = TcuMode.Track; modeChanged = true; }
+                if (_state == TcuState.ManualLocked) _state = TcuState.Auto;
+                break;
+            case TcuSelector.M:
+                _state = TcuState.ManualLocked;
+                break;
+            default:
+                if (_state == TcuState.ManualLocked) _state = TcuState.Auto;
+                break;
+        }
+    }
+
+    private static bool IsAnyGateHeld(IInputState inputState)
+    {
+        for (var i = 0; i < GateInputIds.Length; i++)
+        {
+            if (inputState.IsHeld(GateInputIds[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

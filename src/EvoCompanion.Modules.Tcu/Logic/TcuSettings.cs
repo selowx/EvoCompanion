@@ -15,14 +15,28 @@ public sealed record TcuSettings
     public double CooldownBrake { get; init; } = 0.25;
     public float VStopKmh { get; init; } = 8.0f;
 
-    // Executor timing (TCU.md §9)
+    // Executor timing & output mode (TCU.md §9)
+    public TcuOutputMode OutputMode { get; init; } = TcuOutputMode.Sequential;
     public int PulseMs { get; init; } = 40;
     public double ConfirmTimeout { get; init; } = 0.5;
     public double InterPulse { get; init; } = 0.06;
 
+    // Override & H-shifter modes (TCU.md §10, §11)
+    public double ManualTimeoutSeconds { get; init; } = 8.0;
+    public bool SuspendInPit { get; init; } = true;
+    public HShifterMode HShifterMode { get; init; } = HShifterMode.Off;
+    public YieldResumeMode YieldResume { get; init; } = YieldResumeMode.AutoNeutral;
+    public PrndNeutralBehavior PrndNeutral { get; init; } = PrndNeutralBehavior.HoldLast;
+    public Dictionary<string, TcuSelector> PrndGateMap { get; init; } = CreateDefaultPrndMap();
+    public bool GatesBoundInGame { get; init; }
+
+    // Experimental (off by default, disabled in UI with latency warning)
+    public bool ExperimentalVirtualClutch { get; init; }
+    public bool ExperimentalThrottleBlip { get; init; }
+
     // Learner & slip (TCU.md §2, §6)
     public float FallbackRatioStep { get; init; } = 0.78f;
-    public float SlipThreshold { get; init; } = 0.15f; // VERIFY: wheel-slip units in M6 FIELD_VERIFICATION.md
+    public float SlipThreshold { get; init; } = 0.15f;
     public bool DriftMode { get; init; }
 
     // Per-car persisted learned ratios (gear -> K_g in rpm / kmh)
@@ -33,5 +47,14 @@ public sealed record TcuSettings
         TcuMode.Sport => Sport ?? TcuModeProfile.CreateSport(),
         TcuMode.Track => Track ?? TcuModeProfile.CreateTrack(),
         _ => Comfort ?? TcuModeProfile.CreateComfort()
+    };
+
+    public static Dictionary<string, TcuSelector> CreateDefaultPrndMap() => new(StringComparer.Ordinal)
+    {
+        ["tcu.gate_R"] = TcuSelector.R,
+        ["tcu.gate_1"] = TcuSelector.D,
+        ["tcu.gate_2"] = TcuSelector.S,
+        ["tcu.gate_3"] = TcuSelector.T,
+        ["tcu.gate_4"] = TcuSelector.M
     };
 }

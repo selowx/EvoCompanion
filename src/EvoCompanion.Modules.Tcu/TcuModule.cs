@@ -16,6 +16,7 @@ public sealed class TcuModule : IModule
     private readonly SlipDetector _slipDetector = new();
     private readonly DrivingHolds _holds = new();
     private readonly KickdownDetector _kickdown = new();
+    private readonly OverrideStateMachine _overrideSm = new();
     private readonly ShiftPlanner _planner = new();
     private readonly ShiftExecutor _executor = new();
 
@@ -71,6 +72,7 @@ public sealed class TcuModule : IModule
         _slipDetector.Reset();
         _holds.Reset();
         _kickdown.Reset();
+        _overrideSm.Reset();
         _planner.ResetDwells();
         _executor.Reset();
 
@@ -91,29 +93,10 @@ public sealed class TcuModule : IModule
             return;
         }
 
-        HandleModeInputs(tick.Inputs);
-
         var frame = tick.Frame;
-        if (frame.Status != GameStatus.Live || !frame.IsFresh)
-        {
-            if (_executor.IsBusy)
-            {
-                _executor.Abort(_ctx.Actions);
-            }
-
-            PublishDiagnostics(TcuState.Suspended, frame, default, TcuHoldFlags.None);
-            return;
-        }
-
-        var signals = _conditioner.Update(in frame, tick.Time, tick.Dt);
-        var slipActive = _slipDetector.Update(in frame, in signals, _learner, _settings, tick.Dt);
-        var driftHold = _slipDetector.IsDriftHold;
-        var rearLocking = SlipDetector.IsRearLocking(in frame, _settings);
-
-        if (_learner.Update(in frame, signals.RpmDot, slipActive, tick.Time, tick.Dt))
-        {
-            PersistLearnedRatios();
-        }
+        var signals = frame.Status == GameStatus.Live && frame.IsFresh
+            ? _conditioner.Update(in frame, tick.Time, tick.Dt)
+            : default;
 
         _executor.Update(
             frame.Gear,
@@ -123,55 +106,103 @@ public sealed class TcuModule : IModule
             _ctx.Diagnostics,
             learnedMax => _learner.LearnMaxGear(learnedMax));
 
-        var profile = _settings.GetProfile(_activeMode);
-        var holdFlags = _holds.Update(in frame, in signals, profile, slipActive, driftHold, tick.Time, tick.Dt);
-        var kickdownSteps = _kickdown.Evaluate(
+        var isAuto = _overrideSm.Update(
+            tick.Time,
             in frame,
             in signals,
-            profile,
+            tick.Inputs,
+            tick.InputState,
             _settings,
-            _learner,
-            tick.Time,
-            _executor.LastShiftTime);
+            _executor.WasPendingOrRecent(tick.Time),
+            ref _selector,
+            ref _activeMode,
+            out var modeChanged,
+            out var enteredSuspended,
+            out var enteredYieldH);
 
-        var plannerInput = new PlannerInput
+        if (modeChanged)
         {
-            Time = tick.Time,
-            Dt = tick.Dt,
-            Frame = frame,
-            Signals = signals,
-            Settings = _settings,
-            Profile = profile,
-            Curves = _curves,
-            Learner = _learner,
-            ExecutorBusy = _executor.IsBusy || _executor.IsSuspended(tick.Time),
-            LastShiftTime = _executor.LastShiftTime,
-            LastUpshiftTime = _executor.LastUpshiftTime,
-            MaxGear = _learner.MaxGear,
-            Holds = holdFlags,
-            SlipActive = slipActive,
-            DriftHold = driftHold,
-            KickdownSteps = kickdownSteps,
-            Selector = _selector,
-            RearLocking = rearLocking
-        };
-
-        var decision = _planner.Evaluate(in plannerInput);
-        if (_planner.UnsafeReverseRequested && tick.Time - _lastReverseWarnTime >= 2.0)
-        {
-            _lastReverseWarnTime = tick.Time;
-            _ctx.Diagnostics.Notify(
-                NotificationLevel.Warning,
-                "Cannot select Reverse unless speed < 3 km/h and brake >= 20%.");
+            RebuildCurves();
         }
 
-        if (decision.Kind != ShiftDecisionKind.None)
+        if (enteredSuspended || enteredYieldH)
         {
-            _lastDecision = decision;
-            _executor.TryStart(decision, frame.Gear, tick.Time, _settings, _ctx.Actions);
+            _executor.Abort(_ctx.Actions);
+            _planner.ResetDwells();
         }
 
-        PublishDiagnostics(TcuState.Auto, frame, signals, holdFlags);
+        if (_overrideSm.State == TcuState.Suspended)
+        {
+            PublishDiagnostics(_overrideSm.State, frame, signals, TcuHoldFlags.None);
+            return;
+        }
+
+        var slipActive = _slipDetector.Update(in frame, in signals, _learner, _settings, tick.Dt);
+        var driftHold = _slipDetector.IsDriftHold;
+        var rearLocking = SlipDetector.IsRearLocking(in frame, _settings);
+
+        if (_learner.Update(in frame, signals.RpmDot, slipActive, tick.Time, tick.Dt))
+        {
+            PersistLearnedRatios();
+        }
+
+        var profile = _settings.GetProfile(_activeMode);
+        var holdFlags = _holds.Update(in frame, in signals, profile, slipActive, driftHold, tick.Time, tick.Dt);
+
+        if (isAuto)
+        {
+            var kickdownSteps = _kickdown.Evaluate(
+                in frame,
+                in signals,
+                profile,
+                _settings,
+                _learner,
+                tick.Time,
+                _executor.LastShiftTime);
+
+            var plannerInput = new PlannerInput
+            {
+                Time = tick.Time,
+                Dt = tick.Dt,
+                Frame = frame,
+                Signals = signals,
+                Settings = _settings,
+                Profile = profile,
+                Curves = _curves,
+                Learner = _learner,
+                ExecutorBusy = _executor.IsBusy || _executor.IsSuspended(tick.Time),
+                LastShiftTime = _executor.LastShiftTime,
+                LastUpshiftTime = _executor.LastUpshiftTime,
+                MaxGear = _learner.MaxGear,
+                Holds = holdFlags,
+                SlipActive = slipActive,
+                DriftHold = driftHold,
+                KickdownSteps = kickdownSteps,
+                Selector = _selector,
+                RearLocking = rearLocking
+            };
+
+            var decision = _planner.Evaluate(in plannerInput);
+            if (_planner.UnsafeReverseRequested && tick.Time - _lastReverseWarnTime >= 2.0)
+            {
+                _lastReverseWarnTime = tick.Time;
+                _ctx.Diagnostics.Notify(
+                    NotificationLevel.Warning,
+                    "Cannot select Reverse unless speed < 3 km/h and brake >= 20%.");
+            }
+
+            if (decision.Kind != ShiftDecisionKind.None)
+            {
+                _lastDecision = decision;
+                _executor.TryStart(decision, frame.Gear, tick.Time, _settings, _ctx.Actions);
+            }
+        }
+        else
+        {
+            _planner.ResetDwells();
+        }
+
+        PublishDiagnostics(_overrideSm.State, frame, signals, holdFlags);
     }
 
     public void Stop()
@@ -179,31 +210,6 @@ public sealed class TcuModule : IModule
         if (_ctx is not null)
         {
             _executor.Abort(_ctx.Actions);
-        }
-    }
-
-    private void HandleModeInputs(IReadOnlyList<LogicalInputEvent> inputs)
-    {
-        for (var i = 0; i < inputs.Count; i++)
-        {
-            var ev = inputs[i];
-            if (ev.Type == LogicalInputEventType.Pressed &&
-                string.Equals(ev.Id, "tcu.mode_cycle", StringComparison.Ordinal))
-            {
-                _activeMode = _activeMode switch
-                {
-                    TcuMode.Comfort => TcuMode.Sport,
-                    TcuMode.Sport => TcuMode.Track,
-                    _ => TcuMode.Comfort
-                };
-                _selector = _activeMode switch
-                {
-                    TcuMode.Sport => TcuSelector.S,
-                    TcuMode.Track => TcuSelector.T,
-                    _ => TcuSelector.D
-                };
-                RebuildCurves();
-            }
         }
     }
 

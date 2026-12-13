@@ -1,0 +1,81 @@
+<UserControl x:Class="EvoCompanion.Modules.Tcu.UI.TcuSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="12">
+            <TextBlock Text="TCU Autoshifter Settings" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10" />
+
+            <TextBlock Text="{Binding BindingConflictWarning}"
+                       Foreground="#FF6B6B"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,8" />
+
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="210" />
+                    <ColumnDefinition Width="280" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="30" />
+                    <RowDefinition Height="30" />
+                    <RowDefinition Height="30" />
+                    <RowDefinition Height="30" />
+                    <RowDefinition Height="30" />
+                    <RowDefinition Height="30" />
+                    <RowDefinition Height="30" />
+                    <RowDefinition Height="30" />
+                    <RowDefinition Height="30" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Driving Mode:" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}" Margin="0,2" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Upshift U(L) [0..1] (5 pts):" VerticalAlignment="Center" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding UpshiftCurveCsv}" Margin="0,2" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Downshift D(L) [0..1] (5 pts):" VerticalAlignment="Center" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding DownshiftCurveCsv}" Margin="0,2" />
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Output Mode:" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding OutputModes}" SelectedItem="{Binding OutputMode}" Margin="0,2" />
+
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="H-Shifter Mode:" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding HShifterModes}" SelectedItem="{Binding HShifterMode}" Margin="0,2" />
+
+                <TextBlock Grid.Row="5" Grid.Column="0" Text="Auto-Yield Resume:" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding YieldResumeModes}" SelectedItem="{Binding YieldResume}" Margin="0,2" />
+
+                <TextBlock Grid.Row="6" Grid.Column="0" Text="PRND Neutral Behavior:" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding PrndNeutralBehaviors}" SelectedItem="{Binding PrndNeutral}" Margin="0,2" />
+
+                <TextBlock Grid.Row="7" Grid.Column="0" Text="Manual Override Timeout (s):" VerticalAlignment="Center" />
+                <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding ManualTimeoutSeconds}" Margin="0,2" />
+
+                <TextBlock Grid.Row="8" Grid.Column="0" Text="Shift Pulse Duration (ms):" VerticalAlignment="Center" />
+                <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding PulseMs}" Margin="0,2" />
+            </Grid>
+
+            <CheckBox Content="Suspend TCU in pit lane" IsChecked="{Binding SuspendInPit}" Margin="0,3" />
+            <CheckBox Content="Drift Mode (hold gear during high-LatG slip, disables limiter guard)" IsChecked="{Binding DriftMode}" Margin="0,3" />
+            <CheckBox Content="My physical H-shifter gates are bound directly in AC EVO" IsChecked="{Binding GatesBoundInGame}" Margin="0,3,0,10" />
+
+            <!-- Experimental features: disabled with warning per TCU.md §9 -->
+            <Border Background="#252830" Padding="8" CornerRadius="4" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Experimental (Disabled)" FontWeight="SemiBold" Foreground="#9AA4B2" />
+                    <CheckBox Content="Virtual Clutch Axis (requires pedal passthrough; adds latency — use in-game auto-clutch instead)"
+                              IsEnabled="False" IsChecked="False" Margin="0,3" />
+                    <CheckBox Content="Virtual Throttle Blip (requires pedal passthrough; use in-game auto-blip instead)"
+                              IsEnabled="False" IsChecked="False" Margin="0,3" />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal">
+                <Button Content="Save Global" Command="{Binding SaveGlobalCommand}" Padding="12,4" Margin="0,0,8,0" />
+                <Button Content="Save for Current Car" Command="{Binding SaveForCurrentCarCommand}" Padding="12,4" />
+            </StackPanel>
+            <TextBlock Text="{Binding StatusMessage}" Foreground="#8BE9FD" Margin="0,8,0,0" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

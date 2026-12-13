@@ -12,6 +12,7 @@ public sealed class ShiftExecutor
     private ShiftDecisionKind _activeDirection;
     private int _remainingSteps;
     private int _stepOriginGear;
+    private int? _heldSlotGear;
     private double _nextPulseAt = double.NegativeInfinity;
     private double _suspendedUntil = double.NegativeInfinity;
 
@@ -21,12 +22,23 @@ public sealed class ShiftExecutor
     public bool IsPending { get; private set; }
     public bool IsBusy => IsPending || _remainingSteps > 0;
     public int ExpectedGear { get; private set; }
+    public int? HeldSlotGear => _heldSlotGear;
     public double PendingUntil { get; private set; } = double.NegativeInfinity;
     public double LastShiftTime { get; private set; } = -100.0;
     public double LastUpshiftTime { get; private set; } = -100.0;
     public int ShiftCount { get; private set; }
 
     public bool IsSuspended(double now) => now < _suspendedUntil;
+
+    public bool WasPendingOrRecent(double now, double windowSeconds = 0.5) =>
+        IsBusy || (now - LastShiftTime <= windowSeconds);
+
+    public static string? GetSlotActionId(int gear) => gear switch
+    {
+        -1 => "tcu.slot_R",
+        >= 1 and <= 8 => $"tcu.slot_{gear}",
+        _ => null
+    };
 
     public bool TryStart(
         ShiftDecision decision,
@@ -45,9 +57,17 @@ public sealed class ShiftExecutor
             return false;
         }
 
+        if (settings.OutputMode == TcuOutputMode.DirectSlot)
+        {
+            var delta = decision.Kind == ShiftDecisionKind.Up ? decision.Steps : -decision.Steps;
+            var targetGear = Math.Clamp(currentGear + delta, -1, GearRatioLearner.MaxSupportedGear);
+            StartDirectSlot(decision.Kind, currentGear, targetGear, now, settings, actions);
+            return true;
+        }
+
         _activeDirection = decision.Kind;
         _remainingSteps = decision.Steps;
-        EmitNextStep(currentGear, now, settings, actions);
+        EmitNextSequentialStep(currentGear, now, settings, actions);
         return true;
     }
 
@@ -127,7 +147,7 @@ public sealed class ShiftExecutor
 
         if (_remainingSteps > 0 && now >= _nextPulseAt)
         {
-            EmitNextStep(currentGear, now, settings, actions);
+            EmitNextSequentialStep(currentGear, now, settings, actions);
         }
     }
 
@@ -138,6 +158,7 @@ public sealed class ShiftExecutor
         _activeDirection = ShiftDecisionKind.None;
         _nextPulseAt = double.NegativeInfinity;
         PendingUntil = double.NegativeInfinity;
+        _heldSlotGear = null;
         actions.ReleaseAll();
     }
 
@@ -146,6 +167,7 @@ public sealed class ShiftExecutor
         IsPending = false;
         _remainingSteps = 0;
         _activeDirection = ShiftDecisionKind.None;
+        _heldSlotGear = null;
         _nextPulseAt = double.NegativeInfinity;
         PendingUntil = double.NegativeInfinity;
         _suspendedUntil = double.NegativeInfinity;
@@ -156,7 +178,47 @@ public sealed class ShiftExecutor
         ShiftCount = 0;
     }
 
-    private void EmitNextStep(int currentGear, double now, TcuSettings settings, IActionSink actions)
+    private void StartDirectSlot(
+        ShiftDecisionKind direction,
+        int currentGear,
+        int targetGear,
+        double now,
+        TcuSettings settings,
+        IActionSink actions)
+    {
+        // Release any previously held slot first so two slots are never held simultaneously
+        if (_heldSlotGear is { } prev && prev != targetGear)
+        {
+            var prevId = GetSlotActionId(prev);
+            if (prevId is not null)
+            {
+                actions.Release(prevId);
+            }
+
+            _heldSlotGear = null;
+        }
+
+        var nextId = GetSlotActionId(targetGear);
+        if (nextId is not null && _heldSlotGear != targetGear)
+        {
+            actions.Hold(nextId);
+            _heldSlotGear = targetGear;
+        }
+
+        _activeDirection = direction;
+        _remainingSteps = 1;
+        _stepOriginGear = currentGear;
+        ExpectedGear = targetGear;
+        IsPending = true;
+        PendingUntil = now + settings.ConfirmTimeout;
+        LastShiftTime = now;
+        if (direction == ShiftDecisionKind.Up)
+        {
+            LastUpshiftTime = now;
+        }
+    }
+
+    private void EmitNextSequentialStep(int currentGear, double now, TcuSettings settings, IActionSink actions)
     {
         var pulseMs = Math.Clamp(settings.PulseMs, 20, 120);
         var delta = _activeDirection == ShiftDecisionKind.Up ? 1 : -1;

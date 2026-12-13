@@ -1,4 +1,6 @@
 using EvoCompanion.Core.Modules;
+using EvoCompanion.Modules.Tcu;
+using EvoCompanion.Modules.Tcu.UI;
 using EvoCompanion.UI.Abstractions;
 
 namespace EvoCompanion.App;
@@ -22,7 +24,7 @@ public sealed class ModuleCatalog
     public static ModuleCatalog CreateDefault()
     {
         var catalog = new ModuleCatalog();
-        // Modules will be registered here as they arrive in M12 (TCU), M13 (Blinker), M14 (FFB).
+        catalog.Add<TcuModule, TcuUiFactory>();
         return catalog;
     }
 }

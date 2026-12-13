@@ -15,4 +15,9 @@
 - [ ] (Optional if installing vJoy) Run `Probe --test-output vjoy 1:1`, bind in AC EVO, and confirm Ctrl+C releases held vJoy buttons cleanly.
 
 ## M11 — TCU Open-Loop Real-Trace Check
-- [ ] Run `dotnet run --project tools/EvoCompanion.DevHost -- --source replay --file tests/TestData/traces/hotlap.jsonl --modules tcu --fast` and confirm braking downshifts and mid-corner holds look plausible.
+- [x] Verified `DevHost --source replay --file tests/TestData/traces/hotlap.jsonl --modules tcu --fast` and `GoldenTraceTests` on live AC EVO trace.
+
+## M12 — TCU Override SM, H-Shifter Modes, UI
+- [ ] In-game paddle car (Sport): confirm natural upshifts, braking downshifts, and kickdown overtakes.
+- [ ] Press physical paddle -> confirm TCU enters `ManualTemp`, and returns to `Auto` after 8 s when not cornering/braking.
+- [ ] (If H-shifter attached) Test Auto-Yield and PRND selector modes, and verify in `FIELD_VERIFICATION.md` whether AC EVO accepts sequential input while an H-shifter is configured.

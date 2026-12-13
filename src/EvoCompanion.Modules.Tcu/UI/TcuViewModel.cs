@@ -1,0 +1,226 @@
+using System.Globalization;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using EvoCompanion.Modules.Tcu.Logic;
+using EvoCompanion.UI.Abstractions;
+
+namespace EvoCompanion.Modules.Tcu.UI;
+
+public sealed partial class TcuViewModel : ObservableObject
+{
+    private readonly IModuleUiContext _ctx;
+    private readonly DispatcherTimer _timer;
+
+    public TcuViewModel(IModuleUiContext ctx)
+    {
+        _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
+        Modes = Enum.GetValues<TcuMode>();
+        OutputModes = Enum.GetValues<TcuOutputMode>();
+        HShifterModes = Enum.GetValues<HShifterMode>();
+        YieldResumeModes = Enum.GetValues<YieldResumeMode>();
+        PrndNeutralBehaviors = Enum.GetValues<PrndNeutralBehavior>();
+
+        LoadFromSettings();
+
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
+        _timer.Tick += OnRefreshTick;
+        _timer.Start();
+    }
+
+    public event Action<TcuDiagnostics>? DiagnosticsUpdated;
+
+    public TcuMode[] Modes { get; }
+    public TcuOutputMode[] OutputModes { get; }
+    public HShifterMode[] HShifterModes { get; }
+    public YieldResumeMode[] YieldResumeModes { get; }
+    public PrndNeutralBehavior[] PrndNeutralBehaviors { get; }
+
+    // Settings properties
+    [ObservableProperty] private TcuMode _selectedMode = TcuMode.Comfort;
+    [ObservableProperty] private TcuOutputMode _outputMode = TcuOutputMode.Sequential;
+    [ObservableProperty] private HShifterMode _hShifterMode = HShifterMode.Off;
+    [ObservableProperty] private YieldResumeMode _yieldResume = YieldResumeMode.AutoNeutral;
+    [ObservableProperty] private PrndNeutralBehavior _prndNeutral = PrndNeutralBehavior.HoldLast;
+    [ObservableProperty] private double _manualTimeoutSeconds = 8.0;
+    [ObservableProperty] private bool _suspendInPit = true;
+    [ObservableProperty] private bool _driftMode;
+    [ObservableProperty] private bool _gatesBoundInGame;
+    [ObservableProperty] private int _pulseMs = 40;
+    [ObservableProperty] private string _upshiftCurveCsv = "0.30, 0.36, 0.48, 0.65, 0.88";
+    [ObservableProperty] private string _downshiftCurveCsv = "0.18, 0.22, 0.30, 0.40, 0.55";
+    [ObservableProperty] private string _bindingConflictWarning = string.Empty;
+    [ObservableProperty] private string _statusMessage = string.Empty;
+
+    // Diagnostics properties
+    [ObservableProperty] private string _stateText = "Suspended";
+    [ObservableProperty] private string _modeSelectorText = "Comfort / D";
+    [ObservableProperty] private string _gearBadgeText = "--";
+    [ObservableProperty] private string _rpmLoadText = "r=0.00 | L=0.00 | U=0.00 D=0.00";
+    [ObservableProperty] private string _holdsText = "None";
+    [ObservableProperty] private string _lastDecisionText = "None";
+    [ObservableProperty] private string _learnedRatiosText = "(learning...)";
+    [ObservableProperty] private int _shiftCount;
+
+    partial void OnSelectedModeChanged(TcuMode value) => RefreshCurveStringsForMode(value);
+    partial void OnHShifterModeChanged(HShifterMode value) => UpdateBindingConflictWarning();
+    partial void OnOutputModeChanged(TcuOutputMode value) => UpdateBindingConflictWarning();
+    partial void OnGatesBoundInGameChanged(bool value) => UpdateBindingConflictWarning();
+
+    [RelayCommand]
+    private void SaveGlobal() => Save(SettingsScope.Global);
+
+    [RelayCommand]
+    private void SaveForCurrentCar() => Save(SettingsScope.CurrentCar);
+
+    private void LoadFromSettings()
+    {
+        var s = _ctx.GetSettings<TcuSettings>(TcuModule.ModuleId);
+        SelectedMode = s.Mode;
+        OutputMode = s.OutputMode;
+        HShifterMode = s.HShifterMode;
+        YieldResume = s.YieldResume;
+        PrndNeutral = s.PrndNeutral;
+        ManualTimeoutSeconds = s.ManualTimeoutSeconds;
+        SuspendInPit = s.SuspendInPit;
+        DriftMode = s.DriftMode;
+        GatesBoundInGame = s.GatesBoundInGame;
+        PulseMs = s.PulseMs;
+        RefreshCurveStringsForMode(s.Mode);
+        UpdateBindingConflictWarning();
+    }
+
+    private void RefreshCurveStringsForMode(TcuMode mode)
+    {
+        var s = _ctx.GetSettings<TcuSettings>(TcuModule.ModuleId);
+        var p = s.GetProfile(mode);
+        UpshiftCurveCsv = string.Join(", ", p.UpshiftRpmRatio.Select(v => v.ToString("0.00", CultureInfo.InvariantCulture)));
+        DownshiftCurveCsv = string.Join(", ", p.DownshiftRpmRatio.Select(v => v.ToString("0.00", CultureInfo.InvariantCulture)));
+    }
+
+    private void Save(SettingsScope scope)
+    {
+        if (!TryParseCurve5(UpshiftCurveCsv, out var uArr) || !TryParseCurve5(DownshiftCurveCsv, out var dArr))
+        {
+            StatusMessage = "Curves must contain 5 comma-separated numbers (0..1).";
+            return;
+        }
+
+        // Enforce minimum 0.12 gap
+        for (var i = 0; i < 5; i++)
+        {
+            uArr[i] = Math.Clamp(uArr[i], 0.15f, 0.99f);
+            dArr[i] = Math.Clamp(dArr[i], 0.05f, Math.Max(0.05f, uArr[i] - ShiftCurves.MinGap));
+        }
+
+        var current = _ctx.GetSettings<TcuSettings>(TcuModule.ModuleId, scope);
+        var modeProfile = current.GetProfile(SelectedMode) with
+        {
+            UpshiftRpmRatio = uArr,
+            DownshiftRpmRatio = dArr
+        };
+
+        var updated = current with
+        {
+            Mode = SelectedMode,
+            OutputMode = OutputMode,
+            HShifterMode = HShifterMode,
+            YieldResume = YieldResume,
+            PrndNeutral = PrndNeutral,
+            ManualTimeoutSeconds = Math.Clamp(ManualTimeoutSeconds, 1.0, 60.0),
+            SuspendInPit = SuspendInPit,
+            DriftMode = DriftMode,
+            GatesBoundInGame = GatesBoundInGame,
+            PulseMs = Math.Clamp(PulseMs, 20, 120),
+            Comfort = SelectedMode == TcuMode.Comfort ? modeProfile : current.Comfort,
+            Sport = SelectedMode == TcuMode.Sport ? modeProfile : current.Sport,
+            Track = SelectedMode == TcuMode.Track ? modeProfile : current.Track
+        };
+
+        _ctx.SaveSettings(TcuModule.ModuleId, updated, scope);
+        StatusMessage = $"Saved TCU settings ({scope}).";
+    }
+
+    private void UpdateBindingConflictWarning()
+    {
+        var needsUnboundGates = HShifterMode == HShifterMode.Prnd || OutputMode == TcuOutputMode.DirectSlot;
+        BindingConflictWarning = needsUnboundGates && GatesBoundInGame
+            ? "WARNING: Physical H-shifter gates should NOT be bound directly in AC EVO when using PRND or Direct-Slot passthrough mode."
+            : string.Empty;
+    }
+
+    private void OnRefreshTick(object? sender, EventArgs e)
+    {
+        if (!_ctx.Diagnostics.TryGet<TcuDiagnostics>(TcuModule.ModuleId, out var diag) || diag is null)
+        {
+            return;
+        }
+
+        StateText = diag.State.ToString();
+        ModeSelectorText = $"{diag.Mode} / {diag.Selector}";
+        GearBadgeText = FormatGearBadge(diag);
+        RpmLoadText = $"r={diag.RpmRatio:F2} (eff {diag.EffectiveRpmRatio:F2}) | L={diag.Load:F2} | U={diag.UpThreshold:F2} D={diag.DownThreshold:F2}";
+        HoldsText = diag.ActiveHolds.ToString();
+        LastDecisionText = $"{diag.LastDecision.Kind}x{diag.LastDecision.Steps} ({diag.LastDecision.Reason})";
+        ShiftCount = diag.ShiftCount;
+        LearnedRatiosText = diag.LearnedRatios.Count == 0
+            ? "(learning...)"
+            : string.Join("  ", diag.LearnedRatios.OrderBy(k => k.Key).Select(k => $"G{k.Key}:{k.Value.K:F1}{(k.Value.Valid ? "*" : "")}"));
+
+        DiagnosticsUpdated?.Invoke(diag);
+    }
+
+    public static string FormatGearBadge(TcuDiagnostics diag)
+    {
+        if (diag.State == TcuState.Suspended)
+        {
+            return "--";
+        }
+
+        if (diag.State == TcuState.YieldH)
+        {
+            return "H";
+        }
+
+        var gStr = diag.Gear switch
+        {
+            -1 => "R",
+            0 => "N",
+            _ => diag.Gear.ToString(CultureInfo.InvariantCulture)
+        };
+
+        var prefix = diag.State is TcuState.ManualTemp or TcuState.ManualLocked
+            ? "M"
+            : diag.Selector switch
+            {
+                TcuSelector.S => "S",
+                TcuSelector.T => "T",
+                TcuSelector.R => "R",
+                TcuSelector.N => "N",
+                TcuSelector.M => "M",
+                _ => "D"
+            };
+
+        return $"{prefix}{gStr}";
+    }
+
+    private static bool TryParseCurve5(string csv, out float[] values)
+    {
+        values = new float[5];
+        var parts = (csv ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length != 5)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < 5; i++)
+        {
+            if (!float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out values[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
