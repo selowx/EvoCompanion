@@ -1,0 +1,25 @@
+namespace EvoCompanion.Modules.Ffb.Logic;
+
+public sealed record FfbDiagnostics(
+    float Instant,
+    float PeakHold,
+    float ClipFrac5s,
+    float ClipFracSession,
+    float P50,
+    float P95,
+    float P99,
+    float FilteredClipFrac,
+    float[] Histogram60,
+    double AcceptedSeconds,
+    long AcceptedSamples,
+    long RejectedGated,
+    long RejectedImpact,
+    long RejectedSpike,
+    long GatedNotLive,
+    long GatedStale,
+    long GatedInPit,
+    long GatedLowSpeed,
+    long ImpactCount,
+    float CurrentGainPct,
+    GainRecommendation? Recommendation,
+    string NudgerState);

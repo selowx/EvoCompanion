@@ -1,6 +1,8 @@
 using EvoCompanion.Core.Modules;
 using EvoCompanion.Modules.Blinker;
 using EvoCompanion.Modules.Blinker.UI;
+using EvoCompanion.Modules.Ffb;
+using EvoCompanion.Modules.Ffb.UI;
 using EvoCompanion.Modules.Tcu;
 using EvoCompanion.Modules.Tcu.UI;
 using EvoCompanion.UI.Abstractions;
@@ -28,6 +30,7 @@ public sealed class ModuleCatalog
         var catalog = new ModuleCatalog();
         catalog.Add<TcuModule, TcuUiFactory>();
         catalog.Add<BlinkerModule, BlinkerUiFactory>();
+        catalog.Add<FfbModule, FfbUiFactory>();
         return catalog;
     }
 }

@@ -27,3 +27,7 @@
 - [ ] In-game: a motorway lane change does not cancel with Comfort off, or cancels after 3 s with Comfort on above 50 km/h.
 - [ ] In-game: hazard lights are never cancelled.
 - [ ] In-game: rapid Left → Right switching never leaves an indicator stuck on.
+
+## M14 — FFB Clipping Monitor & Outlier Pipeline
+- [ ] In-game: drive a lap with a deliberate wall tap / kerb slam and confirm the impact is flagged and excluded from the filtered histogram.
+- [ ] In-game: confirm the live clipping bar and clip % match what you feel in high-load corners.

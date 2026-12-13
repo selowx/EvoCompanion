@@ -7,6 +7,7 @@ using EvoCompanion.Core.Modules;
 using EvoCompanion.Core.Telemetry;
 using EvoCompanion.Core.Timing;
 using EvoCompanion.Modules.Blinker;
+using EvoCompanion.Modules.Ffb;
 using EvoCompanion.Modules.Tcu;
 using EvoCompanion.Telemetry.Mock;
 using EvoCompanion.Telemetry.Mock.Recording;
@@ -209,6 +210,9 @@ internal static class Program
                     break;
                 case "blinker":
                     list.Add(new BlinkerModule());
+                    break;
+                case "ffb":
+                    list.Add(new FfbModule());
                     break;
                 default:
                     Console.WriteLine($"[devhost] Unknown module '{raw}' (not yet registered).");
