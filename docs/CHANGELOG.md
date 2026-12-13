@@ -4,3 +4,4 @@
 - M0: Created solution skeleton, central package versions, build script, WPF shell stub, and architecture guardrail tests (7/7 passed).
 - M1: Implemented Core contracts (Telemetry, Input, Actions, Modules, Timing, Config), SpscRing, and pure utilities (35/35 tests passed; 10/10 SpscRing stress runs passed).
 - M2: Implemented TelemetryHub, ModuleHost with fault isolation, ModuleRegistrar, DiagnosticsHub, and TickLoop (46/46 tests passed).
+- M3: Implemented InputRouter, BindingLearner, ActionDispatcher, ActionSinkForModule, NullEmitter, and all action gates (60/60 tests passed).
