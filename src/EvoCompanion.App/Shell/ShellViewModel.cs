@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using EvoCompanion.App.Overlay;
 using EvoCompanion.Core.Actions;
 using EvoCompanion.Core.Config;
 using EvoCompanion.Core.Input;
@@ -15,6 +16,7 @@ namespace EvoCompanion.App.Shell;
 public sealed partial class ShellViewModel : ObservableObject, IDisposable
 {
     private readonly Bootstrapper _app;
+    private readonly OverlayManager _overlayManager;
     private readonly DispatcherTimer _refreshTimer;
     private readonly DispatcherTimer _learnTimeoutTimer;
     private readonly List<NotificationMessage> _notifBuffer = new(32);
@@ -24,16 +26,19 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public ShellViewModel(Bootstrapper app)
     {
         _app = app ?? throw new ArgumentNullException(nameof(app));
+        _overlayManager = new OverlayManager(_app);
 
         _selectedTelemetrySource = _app.AppSettings.TelemetrySource;
         _selectedMockScenario = _app.AppSettings.MockScenario;
         _masterEnabled = _app.DispatcherService.MasterEnabled;
+        _hideOverlaysWhenGameNotRunning = _app.AppSettings.HideOverlaysWhenGameNotRunning;
 
         TelemetrySources = Enum.GetValues<TelemetrySourceKind>();
         MockScenarios = ScenarioCatalog.Names;
 
         BuildBindingRows();
         BuildModuleTabs();
+        BuildOverlayRows();
 
         _refreshTimer = new DispatcherTimer(DispatcherPriority.Normal)
         {
@@ -54,6 +59,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public ObservableCollection<BindingRowViewModel> InputBindingRows { get; } = [];
     public ObservableCollection<ActionBindingRowViewModel> ActionBindingRows { get; } = [];
     public ObservableCollection<ModuleTabItem> ModuleTabs { get; } = [];
+    public ObservableCollection<OverlayRowViewModel> OverlayRows { get; } = [];
+
+    [ObservableProperty] private bool _hideOverlaysWhenGameNotRunning = true;
+    [ObservableProperty] private bool _editOverlayLayoutMode;
 
     [ObservableProperty] private TelemetrySourceKind _selectedTelemetrySource;
     [ObservableProperty] private string _selectedMockScenario;
@@ -87,6 +96,27 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _app.DispatcherService.MasterEnabled = value;
     }
 
+    partial void OnHideOverlaysWhenGameNotRunningChanged(bool value)
+    {
+        _overlayManager.SetHideWhenGameNotRunning(value);
+    }
+
+    partial void OnEditOverlayLayoutModeChanged(bool value)
+    {
+        if (!_overlayManager.TrySetEditLayout(value, out var reason))
+        {
+            if (!string.IsNullOrEmpty(reason))
+            {
+                NotificationBanner = reason;
+            }
+
+            if (EditOverlayLayoutMode)
+            {
+                EditOverlayLayoutMode = false;
+            }
+        }
+    }
+
     [RelayCommand]
     private void ToggleKillSwitch()
     {
@@ -117,6 +147,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _refreshTimer.Stop();
         _learnTimeoutTimer.Stop();
         _app.InputService.CancelLearn();
+        _overlayManager.Dispose();
     }
 
     private void OnRefreshTick(object? sender, EventArgs e)
@@ -160,6 +191,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         var lines = _app.LogSink.Snapshot();
         LogText = string.Join(Environment.NewLine, lines);
+
+        _overlayManager.Refresh(frame.Status);
+        if (EditOverlayLayoutMode != _overlayManager.IsEditLayoutMode)
+        {
+            EditOverlayLayoutMode = _overlayManager.IsEditLayoutMode;
+        }
     }
 
     private void BuildBindingRows()
@@ -303,6 +340,24 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 factory.ModuleId.ToUpperInvariant(),
                 factory.CreateSettingsView(_app.UiContext),
                 factory.CreateDiagnosticsView(_app.UiContext)));
+        }
+    }
+
+    private void BuildOverlayRows()
+    {
+        OverlayRows.Clear();
+        foreach (var widget in _overlayManager.Widgets)
+        {
+            var layout = _overlayManager.GetLayout(widget.Id);
+            OverlayRows.Add(new OverlayRowViewModel(
+                widget.Id,
+                widget.DisplayName,
+                layout,
+                row =>
+                {
+                    _overlayManager.UpdateWidgetLayout(row.WidgetId, row.ToLayout());
+                    NotificationBanner = $"Updated overlay '{row.DisplayName}'.";
+                }));
         }
     }
 

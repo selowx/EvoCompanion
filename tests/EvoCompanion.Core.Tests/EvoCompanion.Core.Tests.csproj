@@ -1,12 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\EvoCompanion.Core\EvoCompanion.Core.csproj" />
     <ProjectReference Include="..\..\src\EvoCompanion.Input.Windows\EvoCompanion.Input.Windows.csproj" />
+    <ProjectReference Include="..\..\src\EvoCompanion.App\EvoCompanion.App.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

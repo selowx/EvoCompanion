@@ -36,3 +36,9 @@
 - [ ] In-game: run the FFB Calibration Wizard in the pit lane to calibrate `stepPctPerPress` and confirm `signalIsPostGain` in `docs/acevo/FIELD_VERIFICATION.md`.
 - [ ] In-game: drive 3 laps on a new car and confirm the gain recommendation stabilizes within ±2 %.
 - [ ] In-game: enable the semi-automatic nudger in the pit lane and verify the hotkey nudges update in-game FFB gain to match the app's tracked value.
+
+## M16 — Click-Through Overlay System & Widgets
+- [ ] Run AC EVO in Borderless/Windowed mode and enable `GearWidget`, `IndicatorWidget`, and `ClipBarWidget` in the Overlays tab.
+- [ ] Confirm mouse clicks pass directly through overlays and AC EVO never loses focus while overlays update at 30 Hz.
+- [ ] Confirm overlay windows produce no Taskbar or Alt-Tab entries.
+- [ ] Confirm Edit Layout mode is refused (and auto-exits) whenever the game is Live.

@@ -1,0 +1,199 @@
+using System.Windows;
+using EvoCompanion.Core.Config;
+using EvoCompanion.Core.Telemetry;
+using EvoCompanion.UI.Abstractions;
+
+namespace EvoCompanion.App.Overlay;
+
+public sealed class OverlayManager : IDisposable
+{
+    private readonly Bootstrapper _app;
+    private readonly Dictionary<string, OverlayWidgetDef> _definitions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, OverlayWindow> _windows = new(StringComparer.Ordinal);
+    private bool _editLayout;
+    private bool _disposed;
+
+    public OverlayManager(Bootstrapper app)
+    {
+        _app = app ?? throw new ArgumentNullException(nameof(app));
+
+        foreach (var factory in _app.UiFactories)
+        {
+            foreach (var def in factory.OverlayWidgets)
+            {
+                _definitions[def.Id] = def;
+            }
+        }
+    }
+
+    public IReadOnlyCollection<OverlayWidgetDef> Widgets => _definitions.Values;
+    public bool IsEditLayoutMode => _editLayout;
+
+    public OverlayWidgetLayout GetLayout(string widgetId)
+    {
+        if (!_definitions.TryGetValue(widgetId, out var def))
+        {
+            return new OverlayWidgetLayout();
+        }
+
+        if (_app.AppSettings.OverlayLayout.TryGetValue(widgetId, out var stored))
+        {
+            return OverlayLayout.Sanitize(stored, def.DefaultSize.Width, def.DefaultSize.Height);
+        }
+
+        var index = 0;
+        foreach (var key in _definitions.Keys)
+        {
+            if (string.Equals(key, widgetId, StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            index++;
+        }
+
+        return new OverlayWidgetLayout
+        {
+            Enabled = false,
+            Left = 40,
+            Top = 40 + index * 100,
+            Width = def.DefaultSize.Width,
+            Height = def.DefaultSize.Height,
+            Opacity = 0.90,
+            Scale = 1.0
+        };
+    }
+
+    public void UpdateWidgetLayout(string widgetId, OverlayWidgetLayout layout)
+    {
+        if (!_definitions.TryGetValue(widgetId, out var def))
+        {
+            return;
+        }
+
+        var sanitized = OverlayLayout.Sanitize(layout, def.DefaultSize.Width, def.DefaultSize.Height);
+        var map = new Dictionary<string, OverlayWidgetLayout>(_app.AppSettings.OverlayLayout, StringComparer.Ordinal)
+        {
+            [widgetId] = sanitized
+        };
+
+        _app.UpdateAppSettings(_app.AppSettings with { OverlayLayout = map });
+        SyncWindows(_app.TelemetryHub.Latest.Status);
+    }
+
+    public bool TrySetEditLayout(bool requested, out string? refusalReason)
+    {
+        var status = _app.TelemetryHub.Latest.Status;
+        if (!OverlayLayout.TrySetEditMode(requested, status, out var active, out refusalReason))
+        {
+            return false;
+        }
+
+        _editLayout = active;
+        SyncWindows(status);
+        return true;
+    }
+
+    public void SetHideWhenGameNotRunning(bool hide)
+    {
+        _app.UpdateAppSettings(_app.AppSettings with { HideOverlaysWhenGameNotRunning = hide });
+        SyncWindows(_app.TelemetryHub.Latest.Status);
+    }
+
+    public void Refresh(GameStatus currentStatus)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        // Enforce S7 safety: automatically exit edit mode if the game becomes Live
+        if (_editLayout && !ClickThroughHelper.CanEnterEditLayout(currentStatus))
+        {
+            _editLayout = false;
+        }
+
+        SyncWindows(currentStatus);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        foreach (var win in _windows.Values)
+        {
+            win.Close();
+        }
+
+        _windows.Clear();
+    }
+
+    private void SyncWindows(GameStatus status)
+    {
+        foreach (var (id, def) in _definitions)
+        {
+            var layout = GetLayout(id);
+            var shouldShow = OverlayLayout.ShouldBeVisible(
+                layout.Enabled,
+                _app.AppSettings.HideOverlaysWhenGameNotRunning,
+                status,
+                _editLayout);
+
+            if (!layout.Enabled)
+            {
+                if (_windows.Remove(id, out var existing))
+                {
+                    existing.Close();
+                }
+
+                continue;
+            }
+
+            if (!_windows.TryGetValue(id, out var window))
+            {
+                var content = def.CreateContent(_app.UiContext);
+                window = new OverlayWindow(id, content, layout);
+                window.BoundsChanged += OnOverlayBoundsChanged;
+                _windows[id] = window;
+            }
+            else
+            {
+                window.ApplyLayout(layout);
+            }
+
+            window.SetEditLayout(_editLayout);
+
+            if (shouldShow)
+            {
+                if (!window.IsVisible)
+                {
+                    window.Show();
+                }
+            }
+            else if (window.IsVisible)
+            {
+                window.Hide();
+            }
+        }
+    }
+
+    private void OnOverlayBoundsChanged(string widgetId, double left, double top, double width, double height)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var current = GetLayout(widgetId);
+        var updated = current with { Left = left, Top = top, Width = width, Height = height };
+        var map = new Dictionary<string, OverlayWidgetLayout>(_app.AppSettings.OverlayLayout, StringComparer.Ordinal)
+        {
+            [widgetId] = updated
+        };
+        _app.UpdateAppSettings(_app.AppSettings with { OverlayLayout = map });
+    }
+}

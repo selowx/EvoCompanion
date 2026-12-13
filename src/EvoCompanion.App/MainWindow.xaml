@@ -196,6 +196,49 @@
                 </TabControl>
             </TabItem>
 
+            <TabItem Header="Overlays">
+                <DockPanel Margin="12">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <TextBlock Text="Click-Through In-Game Overlays" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <TextBlock Text="Overlays require Assetto Corsa EVO to run in Borderless or Windowed mode. Edit Layout mode is automatically blocked while driving Live."
+                                   Foreground="#9AA4B2" TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <StackPanel Orientation="Horizontal">
+                            <CheckBox Content="Hide overlays when game is not running"
+                                      IsChecked="{Binding HideOverlaysWhenGameNotRunning}"
+                                      Foreground="#E8ECF2"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,20,0" />
+                            <CheckBox Content="Edit Layout (drag overlays to reposition)"
+                                      IsChecked="{Binding EditOverlayLayoutMode}"
+                                      Foreground="#FFD166"
+                                      FontWeight="SemiBold"
+                                      VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <DataGrid ItemsSource="{Binding OverlayRows}"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False">
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn Header="Enabled" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" Width="70" />
+                            <DataGridTextColumn Header="Widget" Binding="{Binding DisplayName}" IsReadOnly="True" Width="180" />
+                            <DataGridTextColumn Header="ID" Binding="{Binding WidgetId}" IsReadOnly="True" Width="140" />
+                            <DataGridTextColumn Header="Left" Binding="{Binding Left}" Width="70" />
+                            <DataGridTextColumn Header="Top" Binding="{Binding Top}" Width="70" />
+                            <DataGridTextColumn Header="Opacity" Binding="{Binding Opacity}" Width="75" />
+                            <DataGridTextColumn Header="Scale" Binding="{Binding Scale}" Width="70" />
+                            <DataGridTemplateColumn Header="Save" Width="90">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Apply" Command="{Binding ApplyCommand}" Padding="8,2" Margin="2" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
             <TabItem Header="Log">
                 <TextBox Text="{Binding LogText, Mode=OneWay}"
                          IsReadOnly="True"
