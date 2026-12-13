@@ -3,12 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="12">
-            <TextBlock Text="Auto Turn Indicator Canceller Settings" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10" />
+            <TextBlock Text="AUTO TURN INDICATOR CANCELLER SETTINGS" FontSize="15" FontWeight="Bold" Margin="0,0,0,4" />
+            <TextBlock Text="Hover any setting for a description. Changes apply automatically." Foreground="#8B94A6" FontSize="12" Margin="0,0,0,10" />
 
             <GroupBox Header="Steering Angle &amp; Thresholds" Margin="0,0,0,10" Padding="8">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="190" />
+                        <ColumnDefinition Width="205" />
                         <ColumnDefinition Width="180" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
@@ -21,33 +22,46 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Arm Angle (deg):" VerticalAlignment="Center" Margin="0,3" />
-                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ArmDeg}" Margin="0,3" />
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Arm Angle (deg):" VerticalAlignment="Center" Margin="0,3"
+                               ToolTip="How far you must turn the wheel in the blinker's direction before auto-cancel arms (prevents cancelling on small lane adjustments). Default: 50°." />
+                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ArmDeg}" Margin="0,3"
+                             ToolTip="Steering angle (degrees, 900° baseline) required to arm auto-cancel. Default: 50°." />
 
-                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Return Angle (deg):" VerticalAlignment="Center" Margin="0,3" />
-                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ReturnDeg}" Margin="0,3" />
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Return Angle (deg):" VerticalAlignment="Center" Margin="0,3"
+                               ToolTip="Once armed, the blinker cancels automatically when the wheel unwinds back inside this angle toward center. Default: 18°." />
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ReturnDeg}" Margin="0,3"
+                             ToolTip="Unwind angle (degrees toward center) that triggers the cancel signal once armed. Default: 18°." />
 
-                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Arm Dwell (s):" VerticalAlignment="Center" Margin="0,3" />
-                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ArmDwell}" Margin="0,3" />
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Arm Dwell (s):" VerticalAlignment="Center" Margin="0,3"
+                               ToolTip="How long steering must stay past Arm Angle before arming (filters out brief bumps/corrections). Default: 0.10 s." />
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ArmDwell}" Margin="0,3"
+                             ToolTip="Minimum continuous time above Arm Angle to arm auto-cancel (default 0.10 s)." />
 
                     <CheckBox Grid.Row="3" Grid.ColumnSpan="2" Content="Scale thresholds with car steering lock (900° baseline)"
-                              IsChecked="{Binding ScaleWithLock}" Margin="0,5" />
+                              IsChecked="{Binding ScaleWithLock}" Margin="0,5"
+                              ToolTip="Automatically scales Arm and Return angles proportionally for quicker race-car racks (e.g. 540° lock scales 50° down to 30°)." />
 
-                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Steering Source:" VerticalAlignment="Center" Margin="0,3" />
-                    <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding SteerSourceModes}" SelectedItem="{Binding SteerSource}" Margin="0,3" />
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Steering Source:" VerticalAlignment="Center" Margin="0,3"
+                               ToolTip="Auto uses AC EVO live steering degrees first, falling back to your hardware wheel axis if unavailable." />
+                    <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding SteerSourceModes}" SelectedItem="{Binding SteerSource}" Margin="0,3"
+                              ToolTip="Auto uses AC EVO telemetry steering first, then hardware DirectInput axis." />
 
-                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Wheel Rotation (global deg):" VerticalAlignment="Center" Margin="0,3" />
-                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding WheelRotationDeg}" Margin="0,3" />
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Wheel Rotation (global deg):" VerticalAlignment="Center" Margin="0,3"
+                               ToolTip="Your wheelbase full lock-to-lock rotation (e.g. 900°), used when calculating angles from a hardware axis or scaling baseline." />
+                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding WheelRotationDeg}" Margin="0,3"
+                             ToolTip="Wheelbase total rotation in degrees (default 900°)." />
 
-                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Car Steer Lock (blank=auto):" VerticalAlignment="Center" Margin="0,3" />
-                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding SteerLockDegText}" Margin="0,3" />
+                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Car Steer Lock (blank=auto):" VerticalAlignment="Center" Margin="0,3"
+                               ToolTip="Optional per-car steering lock override in degrees. Leave blank to use AC EVO's live steering angle automatically." />
+                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding SteerLockDegText}" Margin="0,3"
+                             ToolTip="Optional car-specific lock in degrees; leave blank for Auto." />
                 </Grid>
             </GroupBox>
 
             <GroupBox Header="Tracking &amp; Comfort Mode" Margin="0,0,0,10" Padding="8">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="190" />
+                        <ColumnDefinition Width="205" />
                         <ColumnDefinition Width="180" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
@@ -60,33 +74,48 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Tracking Source:" VerticalAlignment="Center" Margin="0,3" />
-                    <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding TrackingSourceModes}" SelectedItem="{Binding TrackingSource}" Margin="0,3" />
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Tracking Source:" VerticalAlignment="Center" Margin="0,3"
+                               ToolTip="Auto reads AC EVO's native live indicator state (recommended), falling back to button Shadow tracking if unavailable." />
+                    <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding TrackingSourceModes}" SelectedItem="{Binding TrackingSource}" Margin="0,3"
+                              ToolTip="Auto uses live AC EVO indicator telemetry when available (recommended)." />
 
                     <CheckBox Grid.Row="1" Grid.ColumnSpan="2" Content="Enable Comfort Lane-Change Auto-Cancel"
-                              IsChecked="{Binding ComfortEnabled}" Margin="0,5" />
+                              IsChecked="{Binding ComfortEnabled}" Margin="0,5"
+                              ToolTip="Automatically cancels a blinker after Comfort Duration when driving above Comfort Min Speed if you never turned past Arm Angle (great for motorway lane changes)." />
 
-                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Comfort Duration (s):" VerticalAlignment="Center" Margin="0,3" />
-                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ComfortDuration}" Margin="0,3" />
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Comfort Duration (s):" VerticalAlignment="Center" Margin="0,3"
+                               ToolTip="Seconds a blinker flashes before auto-cancelling during a gentle lane change (when Comfort Mode is enabled). Default: 3.0 s." />
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ComfortDuration}" Margin="0,3"
+                             ToolTip="Time before Comfort lane-change auto-cancel triggers (default 3.0 s)." />
 
-                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Comfort Min Speed (km/h):" VerticalAlignment="Center" Margin="0,3" />
-                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding ComfortMinSpeed}" Margin="0,3" />
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Comfort Min Speed (km/h):" VerticalAlignment="Center" Margin="0,3"
+                               ToolTip="Minimum driving speed required for Comfort auto-cancel so your blinker stays on while waiting at traffic lights/junctions. Default: 50 km/h." />
+                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding ComfortMinSpeed}" Margin="0,3"
+                             ToolTip="Speed threshold (km/h) above which Comfort auto-cancel activates (default 50 km/h)." />
 
-                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Cancel Cooldown (s):" VerticalAlignment="Center" Margin="0,3" />
-                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Cooldown}" Margin="0,3" />
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Cancel Cooldown (s):" VerticalAlignment="Center" Margin="0,3"
+                               ToolTip="Minimum pause after sending a cancel pulse so toggle bindings cannot accidentally re-trigger a blinker. Default: 0.35 s." />
+                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Cooldown}" Margin="0,3"
+                             ToolTip="Debounce cooldown after each cancel pulse (default 0.35 s)." />
 
-                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Confirm Timeout (s):" VerticalAlignment="Center" Margin="0,3" />
-                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding ConfirmTimeout}" Margin="0,3" />
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Confirm Timeout (s):" VerticalAlignment="Center" Margin="0,3"
+                               ToolTip="In Telemetry mode, if the game hasn't turned the blinker off within this time, retries once before warning. Default: 0.60 s." />
+                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding ConfirmTimeout}" Margin="0,3"
+                             ToolTip="Telemetry confirmation wait before a single safe retry (default 0.60 s)." />
 
                     <CheckBox Grid.Row="6" Grid.ColumnSpan="2" Content="Hazard blocks Left/Right shadow toggles"
-                              IsChecked="{Binding HazardBlocksLR}" Margin="0,5" />
+                              IsChecked="{Binding HazardBlocksLR}" Margin="0,5"
+                              ToolTip="In Shadow fallback mode, ignores Left/Right button presses while Hazard lights are active." />
                 </Grid>
             </GroupBox>
 
             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                <Button Content="Save Global" Command="{Binding SaveGlobalCommand}" Padding="12,5" Margin="0,0,8,0" />
-                <Button Content="Save for Current Car" Command="{Binding SaveForCurrentCarCommand}" Padding="12,5" Margin="0,0,8,0" />
-                <Button Content="Reset Defaults" Command="{Binding ResetDefaultsCommand}" Padding="12,5" />
+                <Button Content="Save Global" Command="{Binding SaveGlobalCommand}" Padding="12,5" Margin="0,0,8,0"
+                        ToolTip="Changes auto-save globally; click to force save immediately." />
+                <Button Content="Save for Current Car" Command="{Binding SaveForCurrentCarCommand}" Padding="12,5" Margin="0,0,8,0"
+                        ToolTip="Saves these Blinker settings specifically for the car you are currently driving." />
+                <Button Content="Reset Defaults" Command="{Binding ResetDefaultsCommand}" Padding="12,5"
+                        ToolTip="Restores all Blinker settings back to factory defaults." />
             </StackPanel>
 
             <TextBlock Text="{Binding StatusMessage}" Foreground="#50FA7B" Margin="0,8,0,0" />

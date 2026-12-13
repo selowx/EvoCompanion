@@ -2,16 +2,22 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:EvoCompanion.App.Shell"
-        Title="EvoCompanion"
+        Title="EvoCompanion — Assetto Corsa EVO"
         Height="720"
         Width="1080"
-        Background="#16181D"
-        Foreground="#E8ECF2">
-    <DockPanel Margin="12">
+        Background="#0E1014"
+        Foreground="#EAECEF">
+    <DockPanel>
+        <!-- AC EVO racing-red top accent strip -->
+        <Border DockPanel.Dock="Top" Height="3" Background="#E10600" />
+
+        <DockPanel Margin="12">
         <!-- Non-modal notification bar (S7: never pop modal dialogs while game is Live) -->
         <Border DockPanel.Dock="Top"
-                Background="#2A2F3A"
-                CornerRadius="4"
+                Background="#1A1E27"
+                BorderBrush="#2C3240"
+                BorderThickness="1"
+                CornerRadius="2"
                 Padding="10,6"
                 Margin="0,0,0,8">
             <DockPanel>
@@ -70,12 +76,14 @@
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                         <CheckBox Content="Master Output Enable"
                                   IsChecked="{Binding MasterEnabled}"
-                                  Foreground="#E8ECF2"
+                                  Foreground="#EAECEF"
                                   VerticalAlignment="Center"
-                                  Margin="0,0,16,0" />
+                                  Margin="0,0,16,0"
+                                  ToolTip="Master switch for all virtual key/vJoy outputs from TCU, Blinker, and FFB modules." />
                         <Button Content="Toggle Kill Switch"
                                 Command="{Binding ToggleKillSwitchCommand}"
-                                Padding="12,4" />
+                                Padding="12,4"
+                                ToolTip="Immediately pauses all output emissions and releases any held keys/buttons. Also shown as a red badge on active overlays." />
                     </StackPanel>
 
                     <TextBlock Text="Switch Telemetry Source" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,8" />
@@ -207,19 +215,22 @@
                         <StackPanel Orientation="Horizontal">
                             <CheckBox Content="Hide overlays when game is not running"
                                       IsChecked="{Binding HideOverlaysWhenGameNotRunning}"
-                                      Foreground="#E8ECF2"
+                                      Foreground="#EAECEF"
                                       VerticalAlignment="Center"
-                                      Margin="0,0,20,0" />
+                                      Margin="0,0,20,0"
+                                      ToolTip="Automatically hides all overlay windows whenever Assetto Corsa EVO is closed." />
                             <CheckBox Content="Edit Layout (drag overlays to reposition)"
                                       IsChecked="{Binding EditOverlayLayoutMode}"
                                       Foreground="#FFD166"
                                       FontWeight="SemiBold"
                                       VerticalAlignment="Center"
-                                      Margin="0,0,20,0" />
+                                      Margin="0,0,20,0"
+                                      ToolTip="Shows the alignment grid and makes overlays draggable over AC EVO. Press ESC anytime to lock overlays back to click-through." />
                             <CheckBox Content="Snap to Grid (20 px)"
                                       IsChecked="{Binding SnapOverlaysToGrid}"
-                                      Foreground="#E8ECF2"
-                                      VerticalAlignment="Center" />
+                                      Foreground="#EAECEF"
+                                      VerticalAlignment="Center"
+                                      ToolTip="Snaps overlay Left, Right, Top, Bottom, or Center edges to the 20 px grid and magnetically aligns to the screen center crosshair." />
                         </StackPanel>
                     </StackPanel>
 
@@ -261,5 +272,6 @@
                          Margin="8" />
             </TabItem>
         </TabControl>
+        </DockPanel>
     </DockPanel>
 </Window>

@@ -3,18 +3,19 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="12">
-            <TextBlock Text="TCU Autoshifter Settings" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10" />
+            <TextBlock Text="TCU AUTOSHIFTER SETTINGS" FontSize="15" FontWeight="Bold" Margin="0,0,0,4" />
+            <TextBlock Text="Hover any setting for a description. Changes apply automatically." Foreground="#8B94A6" FontSize="12" Margin="0,0,0,10" />
 
             <TextBlock Text="{Binding BindingConflictWarning}"
-                       Foreground="#FF6B6B"
+                       Foreground="#FF4D4D"
                        FontWeight="SemiBold"
                        TextWrapping="Wrap"
                        Margin="0,0,0,8" />
 
             <Grid Margin="0,0,0,10">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="210" />
-                    <ColumnDefinition Width="280" />
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="290" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="30" />
@@ -29,46 +30,74 @@
                     <RowDefinition Height="30" />
                 </Grid.RowDefinitions>
 
-                <TextBlock Grid.Row="0" Grid.Column="0" Text="Driving Mode:" VerticalAlignment="Center" />
-                <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}" Margin="0,2" />
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Driving Mode:" VerticalAlignment="Center"
+                           ToolTip="Active shift-map preset: Comfort (early smooth shifts, Cyan), Sport (balanced performance, Amber), or Track (holds high RPM near redline, Red)." />
+                <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}" Margin="0,2"
+                          ToolTip="Active shift-map preset: Comfort (early smooth shifts, Cyan), Sport (balanced performance, Amber), or Track (holds high RPM near redline, Red)." />
 
-                <TextBlock Grid.Row="1" Grid.Column="0" Text="Upshift U(L) [0..1] (5 pts):" VerticalAlignment="Center" />
-                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding UpshiftCurveCsv}" Margin="0,2" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Upshift U(L) [0..1] (5 pts):" VerticalAlignment="Center"
+                           ToolTip="5 upshift RPM ratios (fraction of redline, 0.0 to 1.0) at 0%, 25%, 50%, 75%, and 100% throttle. Lower values short-shift earlier; higher values hold gears longer." />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding UpshiftCurveCsv}" Margin="0,2"
+                         ToolTip="5 comma-separated upshift RPM ratios at 0%, 25%, 50%, 75%, 100% throttle (e.g. 0.30, 0.36, 0.48, 0.65, 0.88). Press Enter or click away to apply." />
 
-                <TextBlock Grid.Row="2" Grid.Column="0" Text="Downshift D(L) [0..1] (5 pts):" VerticalAlignment="Center" />
-                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding DownshiftCurveCsv}" Margin="0,2" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Downshift D(L) [0..1] (5 pts):" VerticalAlignment="Center"
+                           ToolTip="5 downshift RPM ratios (fraction of redline, 0.0 to 1.0) at 0%, 25%, 50%, 75%, and 100% throttle. Must stay at least 0.12 below the upshift curve to prevent gear hunting." />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding DownshiftCurveCsv}" Margin="0,2"
+                         ToolTip="5 comma-separated downshift RPM ratios at 0%, 25%, 50%, 75%, 100% throttle (e.g. 0.18, 0.22, 0.30, 0.40, 0.55). Press Enter or click away to apply." />
 
-                <TextBlock Grid.Row="3" Grid.Column="0" Text="Output Mode:" VerticalAlignment="Center" />
-                <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding OutputModes}" SelectedItem="{Binding OutputMode}" Margin="0,2" />
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Output Mode:" VerticalAlignment="Center"
+                           ToolTip="Sequential sends Shift Up / Shift Down pulses (works for all cars). DirectSlot holds individual gear slots 1..8 via vJoy for H-pattern cars." />
+                <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding OutputModes}" SelectedItem="{Binding OutputMode}" Margin="0,2"
+                          ToolTip="Sequential sends Shift Up / Shift Down pulses (works for all cars). DirectSlot holds individual gear slots 1..8 via vJoy for H-pattern cars." />
 
-                <TextBlock Grid.Row="4" Grid.Column="0" Text="H-Shifter Mode:" VerticalAlignment="Center" />
-                <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding HShifterModes}" SelectedItem="{Binding HShifterMode}" Margin="0,2" />
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="H-Shifter Mode:" VerticalAlignment="Center"
+                           ToolTip="Off: ignore H-shifter. AutoYield: pause auto-shifting whenever a physical H-gate is engaged. Prnd: map H-shifter gates to R, N, D, S, T, M." />
+                <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding HShifterModes}" SelectedItem="{Binding HShifterMode}" Margin="0,2"
+                          ToolTip="Off: ignore H-shifter. AutoYield: pause auto-shifting whenever a physical H-gate is engaged. Prnd: map H-shifter gates to R, N, D, S, T, M." />
 
-                <TextBlock Grid.Row="5" Grid.Column="0" Text="Auto-Yield Resume:" VerticalAlignment="Center" />
-                <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding YieldResumeModes}" SelectedItem="{Binding YieldResume}" Margin="0,2" />
+                <TextBlock Grid.Row="5" Grid.Column="0" Text="Auto-Yield Resume:" VerticalAlignment="Center"
+                           ToolTip="Only used with H-Shifter AutoYield: AutoNeutral resumes auto-shifting 0.3 s after returning the shifter to Neutral; Toggle waits for Manual Toggle button." />
+                <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding YieldResumeModes}" SelectedItem="{Binding YieldResume}" Margin="0,2"
+                          ToolTip="Only used with H-Shifter AutoYield: AutoNeutral resumes auto-shifting 0.3 s after returning the shifter to Neutral; Toggle waits for Manual Toggle button." />
 
-                <TextBlock Grid.Row="6" Grid.Column="0" Text="PRND Neutral Behavior:" VerticalAlignment="Center" />
-                <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding PrndNeutralBehaviors}" SelectedItem="{Binding PrndNeutral}" Margin="0,2" />
+                <TextBlock Grid.Row="6" Grid.Column="0" Text="PRND Neutral Behavior:" VerticalAlignment="Center"
+                           ToolTip="Only used with H-Shifter PRND mode: HoldLast keeps the last selected mode when stick is in center; Neutral selects Neutral." />
+                <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding PrndNeutralBehaviors}" SelectedItem="{Binding PrndNeutral}" Margin="0,2"
+                          ToolTip="Only used with H-Shifter PRND mode: HoldLast keeps the last selected mode when stick is in center; Neutral selects Neutral." />
 
-                <TextBlock Grid.Row="7" Grid.Column="0" Text="Manual Override Timeout (s):" VerticalAlignment="Center" />
-                <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding ManualTimeoutSeconds}" Margin="0,2" />
+                <TextBlock Grid.Row="7" Grid.Column="0" Text="Manual Override Timeout (s):" VerticalAlignment="Center"
+                           ToolTip="Seconds before temporary paddle Manual mode automatically returns to Auto (paused while cornering or braking)." />
+                <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding ManualTimeoutSeconds}" Margin="0,2"
+                         ToolTip="Seconds before temporary paddle Manual mode automatically returns to Auto (paused while cornering or braking). Default: 8 s." />
 
-                <TextBlock Grid.Row="8" Grid.Column="0" Text="Hold Right Paddle to Auto (s):" VerticalAlignment="Center" />
-                <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding PaddleHoldToAutoSeconds}" Margin="0,2" />
+                <TextBlock Grid.Row="8" Grid.Column="0" Text="Hold Right Paddle to Auto (s):" VerticalAlignment="Center"
+                           ToolTip="Hold your Right Paddle for this duration to immediately exit Manual mode back to Auto (just like real DCT/ZF8 cars). Set 0 to disable." />
+                <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding PaddleHoldToAutoSeconds}" Margin="0,2"
+                         ToolTip="Hold your Right Paddle for this duration to immediately exit Manual mode back to Auto. Default: 1.5 s." />
 
-                <TextBlock Grid.Row="9" Grid.Column="0" Text="Shift Pulse Duration (ms):" VerticalAlignment="Center" />
-                <TextBox Grid.Row="9" Grid.Column="1" Text="{Binding PulseMs}" Margin="0,2" />
+                <TextBlock Grid.Row="9" Grid.Column="0" Text="Shift Pulse Duration (ms):" VerticalAlignment="Center"
+                           ToolTip="How long each virtual Shift Up / Shift Down key press is held in milliseconds. Increase slightly (e.g. 50-60 ms) if AC EVO ever misses a shift." />
+                <TextBox Grid.Row="9" Grid.Column="1" Text="{Binding PulseMs}" Margin="0,2"
+                         ToolTip="Duration of each virtual shift key pulse in milliseconds (default 40 ms)." />
             </Grid>
 
-            <CheckBox Content="Anti-stall auto-downshift when stopping in Manual mode" IsChecked="{Binding ManualAntiStallEnabled}" Margin="0,3" />
-            <CheckBox Content="Suspend TCU in pit lane" IsChecked="{Binding SuspendInPit}" Margin="0,3" />
-            <CheckBox Content="Drift Mode (hold gear during high-LatG slip, disables limiter guard)" IsChecked="{Binding DriftMode}" Margin="0,3" />
-            <CheckBox Content="My physical H-shifter gates are bound directly in AC EVO" IsChecked="{Binding GatesBoundInGame}" Margin="0,3,0,10" />
+            <CheckBox Content="Anti-stall auto-downshift when stopping in Manual mode"
+                      IsChecked="{Binding ManualAntiStallEnabled}" Margin="0,3"
+                      ToolTip="Automatically steps down to 1st gear if you slow to a stop while in a high Manual gear so the engine does not stall." />
+            <CheckBox Content="Suspend TCU in pit lane"
+                      IsChecked="{Binding SuspendInPit}" Margin="0,3"
+                      ToolTip="Pauses automatic shifting while inside the pit lane." />
+            <CheckBox Content="Drift Mode (hold gear during high-LatG slip, disables limiter guard)"
+                      IsChecked="{Binding DriftMode}" Margin="0,3"
+                      ToolTip="Holds your current gear while sliding/drifting and disables the redline limiter upshift guard." />
+            <CheckBox Content="My physical H-shifter gates are bound directly in AC EVO"
+                      IsChecked="{Binding GatesBoundInGame}" Margin="0,3,0,10"
+                      ToolTip="Shows a warning if your H-shifter gates would conflict with PRND or DirectSlot output mode." />
 
             <!-- Experimental features: disabled with warning per TCU.md §9 -->
-            <Border Background="#252830" Padding="8" CornerRadius="4" Margin="0,0,0,12">
+            <Border Background="#181C24" Padding="8" CornerRadius="2" BorderBrush="#2C3240" BorderThickness="1" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="Experimental (Disabled)" FontWeight="SemiBold" Foreground="#9AA4B2" />
+                    <TextBlock Text="Experimental (Disabled)" FontWeight="SemiBold" Foreground="#8B94A6" />
                     <CheckBox Content="Virtual Clutch Axis (requires pedal passthrough; adds latency — use in-game auto-clutch instead)"
                               IsEnabled="False" IsChecked="False" Margin="0,3" />
                     <CheckBox Content="Virtual Throttle Blip (requires pedal passthrough; use in-game auto-blip instead)"
@@ -77,8 +106,10 @@
             </Border>
 
             <StackPanel Orientation="Horizontal">
-                <Button Content="Save Global" Command="{Binding SaveGlobalCommand}" Padding="12,4" Margin="0,0,8,0" />
-                <Button Content="Save for Current Car" Command="{Binding SaveForCurrentCarCommand}" Padding="12,4" />
+                <Button Content="Save Global" Command="{Binding SaveGlobalCommand}" Padding="12,4" Margin="0,0,8,0"
+                        ToolTip="Changes auto-save globally; click to force save immediately." />
+                <Button Content="Save for Current Car" Command="{Binding SaveForCurrentCarCommand}" Padding="12,4"
+                        ToolTip="Saves these TCU settings specifically for the car you are currently driving." />
             </StackPanel>
             <TextBlock Text="{Binding StatusMessage}" Foreground="#8BE9FD" Margin="0,8,0,0" />
         </StackPanel>

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Windows.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -10,6 +11,14 @@ namespace EvoCompanion.Modules.Tcu.UI;
 
 public sealed partial class TcuViewModel : ObservableObject
 {
+    private static readonly SolidColorBrush ComfortBrush = new(Color.FromRgb(0x38, 0xBD, 0xF8));
+    private static readonly SolidColorBrush SportBrush = new(Color.FromRgb(0xFF, 0x9F, 0x1C));
+    private static readonly SolidColorBrush TrackBrush = new(Color.FromRgb(0xFF, 0x3B, 0x30));
+    private static readonly SolidColorBrush ManualBrush = new(Color.FromRgb(0xFA, 0xCC, 0x15));
+    private static readonly SolidColorBrush NeutralBrush = new(Color.FromRgb(0xE8, 0xEC, 0xF2));
+    private static readonly SolidColorBrush ReverseBrush = new(Color.FromRgb(0xFF, 0x4D, 0x4D));
+    private static readonly SolidColorBrush MutedBrush = new(Color.FromRgb(0x9A, 0xA4, 0xB2));
+
     private static readonly HashSet<string> AutoSaveProperties = new(StringComparer.Ordinal)
     {
         nameof(SelectedMode), nameof(OutputMode), nameof(HShifterMode), nameof(YieldResume),
@@ -74,8 +83,10 @@ public sealed partial class TcuViewModel : ObservableObject
 
     // Diagnostics properties
     [ObservableProperty] private string _stateText = "Suspended";
+    [ObservableProperty] private string _overlaySubText = "READY";
     [ObservableProperty] private string _modeSelectorText = "Comfort / D";
     [ObservableProperty] private string _gearBadgeText = "--";
+    [ObservableProperty] private Brush _gearBadgeBrush = ComfortBrush;
     [ObservableProperty] private string _rpmLoadText = "r=0.00 | L=0.00 | U=0.00 D=0.00";
     [ObservableProperty] private string _holdsText = "None";
     [ObservableProperty] private string _lastDecisionText = "None";
@@ -210,6 +221,8 @@ public sealed partial class TcuViewModel : ObservableObject
         StateText = diag.State.ToString();
         ModeSelectorText = $"{diag.Mode} / {diag.Selector}";
         GearBadgeText = FormatGearBadge(diag);
+        GearBadgeBrush = BrushForDiagnostics(diag);
+        OverlaySubText = FormatOverlaySubText(diag);
         RpmLoadText = $"r={diag.RpmRatio:F2} (eff {diag.EffectiveRpmRatio:F2}) | L={diag.Load:F2} | U={diag.UpThreshold:F2} D={diag.DownThreshold:F2}";
         HoldsText = diag.ActiveHolds.ToString();
         LastDecisionText = $"{diag.LastDecision.Kind}x{diag.LastDecision.Steps} ({diag.LastDecision.Reason})";
@@ -233,26 +246,94 @@ public sealed partial class TcuViewModel : ObservableObject
             return "H";
         }
 
-        var gStr = diag.Gear switch
+        // Neutral and Reverse always display cleanly as "N" and "R" (never "MN", "MR", "DN", "SR")
+        if (diag.Gear == 0)
         {
-            -1 => "R",
-            0 => "N",
-            _ => diag.Gear.ToString(CultureInfo.InvariantCulture)
-        };
+            return "N";
+        }
+
+        if (diag.Gear < 0)
+        {
+            return "R";
+        }
+
+        var gStr = diag.Gear.ToString(CultureInfo.InvariantCulture);
 
         var prefix = diag.State is TcuState.ManualTemp or TcuState.ManualLocked
             ? "M"
-            : diag.Selector switch
+            : diag.Mode switch
             {
-                TcuSelector.S => "S",
-                TcuSelector.T => "T",
-                TcuSelector.R => "R",
-                TcuSelector.N => "N",
-                TcuSelector.M => "M",
+                TcuMode.Sport => "S",
+                TcuMode.Track => "T",
                 _ => "D"
             };
 
         return $"{prefix}{gStr}";
+    }
+
+    public static string FormatOverlaySubText(TcuDiagnostics diag)
+    {
+        if (diag.State == TcuState.Suspended)
+        {
+            return "PAUSED";
+        }
+
+        if (diag.State == TcuState.YieldH)
+        {
+            return "H-GATE";
+        }
+
+        if (diag.Gear == 0)
+        {
+            return "NEUTRAL";
+        }
+
+        if (diag.Gear < 0)
+        {
+            return "REVERSE";
+        }
+
+        if (diag.State is TcuState.ManualTemp or TcuState.ManualLocked)
+        {
+            return diag.State == TcuState.ManualLocked ? "MANUAL LOCK" : "MANUAL";
+        }
+
+        return diag.Mode switch
+        {
+            TcuMode.Sport => "SPORT",
+            TcuMode.Track => "TRACK",
+            _ => "COMFORT"
+        };
+    }
+
+    public static Brush BrushForDiagnostics(TcuDiagnostics diag)
+    {
+        if (diag.State is TcuState.Suspended or TcuState.YieldH)
+        {
+            return MutedBrush;
+        }
+
+        if (diag.Gear == 0)
+        {
+            return NeutralBrush;
+        }
+
+        if (diag.Gear < 0)
+        {
+            return ReverseBrush;
+        }
+
+        if (diag.State is TcuState.ManualTemp or TcuState.ManualLocked)
+        {
+            return ManualBrush;
+        }
+
+        return diag.Mode switch
+        {
+            TcuMode.Sport => SportBrush,
+            TcuMode.Track => TrackBrush,
+            _ => ComfortBrush
+        };
     }
 
     private static bool TryParseCurve5(string csv, out float[] values)

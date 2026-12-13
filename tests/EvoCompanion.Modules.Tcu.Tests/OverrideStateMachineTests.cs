@@ -265,4 +265,21 @@ public sealed class OverrideStateMachineTests
         sm.Update(26.02, LiveFrame(1), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
         Assert.Equal(TcuState.Auto, sm.State);
     }
+
+    [Fact]
+    public void FormatGearBadge_NeutralAndReverseAreAlwaysPlainNAndR_AndModesHaveDistinctPrefix()
+    {
+        TcuDiagnostics MakeDiag(TcuState st, TcuMode mode, int gear) => new(
+            st, mode, TcuSelector.D, gear, gear, 0f, 0f, 0f, 0f, 0f, 0f, 0f,
+            TcuHoldFlags.None, new Dictionary<int, (float K, bool Valid)>(), ShiftDecision.None(), 0, 0);
+
+        Assert.Equal("N", UI.TcuViewModel.FormatGearBadge(MakeDiag(TcuState.ManualTemp, TcuMode.Sport, 0)));
+        Assert.Equal("R", UI.TcuViewModel.FormatGearBadge(MakeDiag(TcuState.ManualTemp, TcuMode.Sport, -1)));
+        Assert.Equal("N", UI.TcuViewModel.FormatGearBadge(MakeDiag(TcuState.Auto, TcuMode.Comfort, 0)));
+        Assert.Equal("R", UI.TcuViewModel.FormatGearBadge(MakeDiag(TcuState.Auto, TcuMode.Track, -1)));
+        Assert.Equal("D3", UI.TcuViewModel.FormatGearBadge(MakeDiag(TcuState.Auto, TcuMode.Comfort, 3)));
+        Assert.Equal("S3", UI.TcuViewModel.FormatGearBadge(MakeDiag(TcuState.Auto, TcuMode.Sport, 3)));
+        Assert.Equal("T3", UI.TcuViewModel.FormatGearBadge(MakeDiag(TcuState.Auto, TcuMode.Track, 3)));
+        Assert.Equal("M3", UI.TcuViewModel.FormatGearBadge(MakeDiag(TcuState.ManualTemp, TcuMode.Sport, 3)));
+    }
 }
