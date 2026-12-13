@@ -68,6 +68,23 @@ public sealed class OverlayLayoutTests
     }
 
     [Fact]
+    public void SnapToGridOrCenter_SnapsLeftRightCenterAndScreenCrosshair()
+    {
+        // Screen 1920x1080 -> center (960, 540), grid 20 px, widget 110x82
+        // 1. Near horizontal screen center (left=908 -> center=963, within 14px of 960) -> snaps exact center (left=905)
+        var (cx, _) = OverlayLayout.SnapToGridOrCenter(908, 100, 110, 82, 20, 960, 540);
+        Assert.Equal(905.0, cx, 3);
+
+        // 2. Right edge very close to 400 (left=289 -> right=399, err=1; left err=9; center=344 err=4) -> snaps right edge to 400 (left=290)
+        var (rx, _) = OverlayLayout.SnapToGridOrCenter(289, 100, 110, 82, 20, 960, 540);
+        Assert.Equal(290.0, rx, 3);
+
+        // 3. Left edge very close to 200 (left=201 -> left err=1; center=256 err=4; right=311 err=9) -> snaps left edge to 200
+        var (lx, _) = OverlayLayout.SnapToGridOrCenter(201, 100, 110, 82, 20, 960, 540);
+        Assert.Equal(200.0, lx, 3);
+    }
+
+    [Fact]
     public void OverlayLayout_PersistenceRoundTripThroughJsonConfigStore_PreservesAllFields()
     {
         var tempDir = Path.Combine(Path.GetTempPath(), "evocompanion_overlay_test_" + Guid.NewGuid().ToString("N"));

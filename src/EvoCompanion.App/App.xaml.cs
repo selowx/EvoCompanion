@@ -11,6 +11,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
 
         _bootstrapper = Bootstrapper.TryCreate();
         if (_bootstrapper is null)
@@ -23,6 +24,7 @@ public partial class App : Application
         _shellViewModel = new ShellViewModel(_bootstrapper);
 
         var window = new MainWindow(_shellViewModel);
+        window.Closed += (_, _) => _shellViewModel?.Dispose();
         MainWindow = window;
         window.Show();
     }

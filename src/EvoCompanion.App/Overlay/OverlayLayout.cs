@@ -50,6 +50,67 @@ public static class OverlayLayout
         return true;
     }
 
+    public static (double Left, double Top) SnapToGridOrCenter(
+        double left,
+        double top,
+        double width,
+        double height,
+        double gridSize,
+        double screenCenterX,
+        double screenCenterY,
+        double centerMagnetPx = 14.0)
+    {
+        var snappedX = SnapAxis(left, width, gridSize, screenCenterX, centerMagnetPx);
+        var snappedY = SnapAxis(top, height, gridSize, screenCenterY, centerMagnetPx);
+        return (snappedX, snappedY);
+    }
+
+    private static double SnapAxis(
+        double pos,
+        double size,
+        double gridSize,
+        double screenCenter,
+        double centerMagnetPx)
+    {
+        // Priority 1: Magnetic snap widget center onto the screen center crosshair
+        var widgetCenter = pos + size * 0.5;
+        if (Math.Abs(widgetCenter - screenCenter) <= centerMagnetPx)
+        {
+            return screenCenter - size * 0.5;
+        }
+
+        if (gridSize <= 0.0)
+        {
+            return pos;
+        }
+
+        // Priority 2: Pick whichever widget anchor (Left/Top edge, Center, or Right/Bottom edge)
+        // is closest to any grid line so widgets align cleanly on either side or centered!
+        var leftTarget = Math.Round(pos / gridSize) * gridSize;
+        var leftErr = Math.Abs(leftTarget - pos);
+
+        var centerGridTarget = Math.Round(widgetCenter / gridSize) * gridSize;
+        var centerPos = centerGridTarget - size * 0.5;
+        var centerErr = Math.Abs(centerGridTarget - widgetCenter);
+
+        var farEdge = pos + size;
+        var farGridTarget = Math.Round(farEdge / gridSize) * gridSize;
+        var farPos = farGridTarget - size;
+        var farErr = Math.Abs(farGridTarget - farEdge);
+
+        if (centerErr <= leftErr && centerErr <= farErr)
+        {
+            return centerPos;
+        }
+
+        if (farErr < leftErr)
+        {
+            return farPos;
+        }
+
+        return leftTarget;
+    }
+
     public static bool TrySetEditMode(
         bool requestedEdit,
         GameStatus currentStatus,

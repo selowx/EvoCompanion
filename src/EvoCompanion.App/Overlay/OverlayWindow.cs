@@ -99,8 +99,17 @@ public sealed class OverlayWindow : Window
                 DragMove();
                 if (_snapToGrid && _gridSize > 0)
                 {
-                    var snappedLeft = Math.Round(Left / _gridSize) * _gridSize;
-                    var snappedTop = Math.Round(Top / _gridSize) * _gridSize;
+                    var centerX = SystemParameters.PrimaryScreenWidth * 0.5;
+                    var centerY = SystemParameters.PrimaryScreenHeight * 0.5;
+                    var (snappedLeft, snappedTop) = OverlayLayout.SnapToGridOrCenter(
+                        Left,
+                        Top,
+                        ActualWidth > 0 ? ActualWidth : Width,
+                        ActualHeight > 0 ? ActualHeight : Height,
+                        _gridSize,
+                        centerX,
+                        centerY);
+
                     _suppressBoundsEvent = true;
                     try
                     {
