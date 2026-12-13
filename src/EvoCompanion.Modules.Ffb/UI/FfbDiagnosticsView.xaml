@@ -28,8 +28,8 @@
             <TextBlock Text="{Binding ClipStatsText}" FontWeight="SemiBold" Margin="0,2" />
             <TextBlock Text="{Binding PercentilesText}" Margin="0,2" />
             <TextBlock Text="{Binding AcceptedText}" Margin="0,2" />
-            <TextBlock Text="{Binding RejectedText}" Foreground="#555555" Margin="0,2" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding RecommendationText}" FontWeight="SemiBold" Foreground="#1565C0" Margin="0,4,0,0" />
+            <TextBlock Text="{Binding RejectedText}" Foreground="#9AA4B2" Margin="0,2" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding RecommendationText}" FontWeight="SemiBold" Foreground="#8BE9FD" Margin="0,4,0,0" />
         </StackPanel>
 
         <scott:WpfPlot Grid.Row="3" x:Name="HistogramPlot" MinHeight="220" />

@@ -17,6 +17,8 @@ public sealed class OverrideStateMachine
     private TcuState _previousActiveState = TcuState.Auto;
     private double _manualUntil = double.NegativeInfinity;
     private double _allGatesReleasedSince = double.PositiveInfinity;
+    private double _paddleUpHeldSince = double.PositiveInfinity;
+    private bool _paddleHoldConsumed;
     private int _lastObservedGear = int.MinValue;
 
     public TcuState State => _state;
@@ -194,6 +196,30 @@ public sealed class OverrideStateMachine
             }
         }
 
+        // Hold Right Paddle (tcu.paddle_up) for PaddleHoldToAutoSeconds to return from Manual to Auto
+        if (inputState.IsHeld("tcu.paddle_up"))
+        {
+            if (double.IsPositiveInfinity(_paddleUpHeldSince))
+            {
+                _paddleUpHeldSince = time;
+                _paddleHoldConsumed = false;
+            }
+            else if (!_paddleHoldConsumed &&
+                     settings.PaddleHoldToAutoSeconds > 0.0 &&
+                     (_state is TcuState.ManualTemp or TcuState.ManualLocked) &&
+                     time - _paddleUpHeldSince >= settings.PaddleHoldToAutoSeconds)
+            {
+                _state = TcuState.Auto;
+                _manualUntil = double.NegativeInfinity;
+                _paddleHoldConsumed = true;
+            }
+        }
+        else
+        {
+            _paddleUpHeldSince = double.PositiveInfinity;
+            _paddleHoldConsumed = false;
+        }
+
         // Unexpected telemetry gear change (unbound paddles / keyboard)
         if (_state == TcuState.Auto &&
             _lastObservedGear != int.MinValue &&
@@ -223,6 +249,8 @@ public sealed class OverrideStateMachine
         _previousActiveState = TcuState.Auto;
         _manualUntil = double.NegativeInfinity;
         _allGatesReleasedSince = double.PositiveInfinity;
+        _paddleUpHeldSince = double.PositiveInfinity;
+        _paddleHoldConsumed = false;
         _lastObservedGear = int.MinValue;
     }
 

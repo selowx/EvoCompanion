@@ -77,7 +77,13 @@ public sealed class ShiftPlanner
         }
 
         // Rule 2: Limiter guard (overrides all holds except drift-hold)
-        if (g >= 1 && g < input.MaxGear && !input.DriftHold && r >= input.Settings.RLimiter)
+        // At full throttle (>= 0.90), guard slightly earlier (0.96) to prevent rev-limiter fuel-cut bounce
+        // on cars whose limiter triggers slightly below reported static MaxRpm, with hysteresis against bounce dips.
+        var limiterThreshold = frame.Throttle >= 0.90f
+            ? Math.Min(input.Settings.RLimiter, 0.96f)
+            : input.Settings.RLimiter;
+
+        if (g >= 1 && g < input.MaxGear && !input.DriftHold && r >= limiterThreshold)
         {
             _limiterDwell += dt;
             if (_limiterDwell >= LimiterHoldSeconds && sinceLastShift >= LimiterMinCooldown)
@@ -85,6 +91,11 @@ public sealed class ShiftPlanner
                 ResetDwells();
                 return new ShiftDecision(ShiftDecisionKind.Up, 1, ShiftDecisionReason.LimiterGuard);
             }
+        }
+        else if (g >= 1 && g < input.MaxGear && !input.DriftHold && r >= limiterThreshold - 0.04f)
+        {
+            // Hold dwell across brief rev-limiter fuel-cut dips instead of zeroing immediately
+            _limiterDwell = Math.Max(0.0, _limiterDwell - dt * 0.25);
         }
         else
         {
@@ -174,6 +185,38 @@ public sealed class ShiftPlanner
         else
         {
             _downDwell = 0.0;
+        }
+
+        return ShiftDecision.None();
+    }
+
+    public ShiftDecision EvaluateManualAntiStall(in PlannerInput input)
+    {
+        if (input.ExecutorBusy)
+        {
+            return ShiftDecision.None(ShiftDecisionReason.PendingShift);
+        }
+
+        var frame = input.Frame;
+        var g = frame.Gear;
+        if (g <= 1)
+        {
+            return ShiftDecision.None();
+        }
+
+        var sinceLastShift = input.Time - input.LastShiftTime;
+        if (sinceLastShift < LowSpeedMinCooldown)
+        {
+            return ShiftDecision.None();
+        }
+
+        var r = frame.MaxRpm > 1f ? frame.Rpm / frame.MaxRpm : 0f;
+        var nearStop = frame.SpeedKmh < input.Settings.VStopKmh;
+        var stallingLowSpeed = r < 0.16f && frame.SpeedKmh < 18.0f && frame.Throttle < 0.20f;
+
+        if (nearStop || stallingLowSpeed)
+        {
+            return new ShiftDecision(ShiftDecisionKind.Down, 1, ShiftDecisionReason.LowSpeedStop);
         }
 
         return ShiftDecision.None();

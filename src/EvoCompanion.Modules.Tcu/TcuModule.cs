@@ -200,6 +200,40 @@ public sealed class TcuModule : IModule
         else
         {
             _planner.ResetDwells();
+
+            // Anti-stall downshift in ManualTemp/ManualLocked when slowing to a stop in high gear
+            if (_settings.ManualAntiStallEnabled &&
+                (_overrideSm.State is TcuState.ManualTemp or TcuState.ManualLocked))
+            {
+                var antiStallInput = new PlannerInput
+                {
+                    Time = tick.Time,
+                    Dt = tick.Dt,
+                    Frame = frame,
+                    Signals = signals,
+                    Settings = _settings,
+                    Profile = profile,
+                    Curves = _curves,
+                    Learner = _learner,
+                    ExecutorBusy = _executor.IsBusy || _executor.IsSuspended(tick.Time),
+                    LastShiftTime = _executor.LastShiftTime,
+                    LastUpshiftTime = _executor.LastUpshiftTime,
+                    MaxGear = _learner.MaxGear,
+                    Holds = holdFlags,
+                    SlipActive = slipActive,
+                    DriftHold = driftHold,
+                    KickdownSteps = 0,
+                    Selector = _selector,
+                    RearLocking = rearLocking
+                };
+
+                var antiStallDecision = _planner.EvaluateManualAntiStall(in antiStallInput);
+                if (antiStallDecision.Kind != ShiftDecisionKind.None)
+                {
+                    _lastDecision = antiStallDecision;
+                    _executor.TryStart(antiStallDecision, frame.Gear, tick.Time, _settings, _ctx.Actions);
+                }
+            }
         }
 
         PublishDiagnostics(_overrideSm.State, frame, signals, holdFlags);

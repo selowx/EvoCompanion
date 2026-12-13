@@ -2,6 +2,7 @@ using System.IO;
 using EvoCompanion.Core.Bus;
 using EvoCompanion.Core.Config;
 using EvoCompanion.Core.Telemetry;
+using EvoCompanion.Core.Timing;
 using EvoCompanion.Input.Windows;
 using EvoCompanion.Telemetry.AcEvo;
 using EvoCompanion.Telemetry.Mock;
@@ -14,6 +15,7 @@ namespace EvoCompanion.App.Services;
 public sealed class TelemetryService : IDisposable
 {
     private readonly TelemetryHub _hub;
+    private readonly IClock _clock;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<TelemetryService> _logger;
     private readonly object _sync = new();
@@ -23,9 +25,10 @@ public sealed class TelemetryService : IDisposable
     private CancellationTokenSource? _cts;
     private Task? _runTask;
 
-    public TelemetryService(TelemetryHub hub, ILoggerFactory loggerFactory)
+    public TelemetryService(TelemetryHub hub, IClock clock, ILoggerFactory loggerFactory)
     {
         _hub = hub ?? throw new ArgumentNullException(nameof(hub));
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         _logger = loggerFactory.CreateLogger<TelemetryService>();
     }
@@ -67,7 +70,8 @@ public sealed class TelemetryService : IDisposable
                         adapterOpts,
                         _processWatcher,
                         new HighResolutionTickTimer(),
-                        _loggerFactory.CreateLogger<AcEvoTelemetrySource>());
+                        _loggerFactory.CreateLogger<AcEvoTelemetrySource>(),
+                        _clock);
                     break;
             }
 

@@ -16,6 +16,7 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
     private readonly GameProcessWatcher _processWatcher;
     private readonly SharedMemoryReader _reader;
     private readonly ITickTimer? _timer;
+    private readonly IClock? _clock;
     private readonly ILogger? _logger;
     private readonly bool _ownsProcessWatcher;
 
@@ -29,7 +30,8 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
         AcEvoAdapterOptions options,
         GameProcessWatcher? processWatcher = null,
         ITickTimer? timer = null,
-        ILogger? logger = null)
+        ILogger? logger = null,
+        IClock? clock = null)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _ownsProcessWatcher = processWatcher is null;
@@ -37,6 +39,7 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
         _reader = new SharedMemoryReader(_options, logger);
         _timer = timer;
         _logger = logger;
+        _clock = clock;
     }
 
     public string Name => "Assetto Corsa EVO";
@@ -87,7 +90,9 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
         {
             while (!ct.IsCancellationRequested)
             {
-                var now = Stopwatch.GetElapsedTime(_startTimestamp).TotalSeconds;
+                var now = _clock is not null
+                    ? _clock.Now
+                    : Stopwatch.GetElapsedTime(_startTimestamp).TotalSeconds;
 
                 if (!_processWatcher.IsRunning)
                 {

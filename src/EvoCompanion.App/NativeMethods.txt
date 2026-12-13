@@ -1,4 +1,5 @@
 GetWindowLong
 SetWindowLong
+GetKeyNameText
 WINDOW_LONG_PTR_INDEX
 WINDOW_EX_STYLE

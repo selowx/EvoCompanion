@@ -13,6 +13,8 @@ public sealed class OverlayWindow : Window
     private readonly Border _frameBorder;
     private readonly ScaleTransform _scaleTransform;
     private bool _editLayout;
+    private bool _snapToGrid = true;
+    private double _gridSize = OverlayGridWindow.MinorGridStep;
     private bool _suppressBoundsEvent;
 
     public OverlayWindow(string widgetId, FrameworkElement content, OverlayWidgetLayout layout)
@@ -72,9 +74,10 @@ public sealed class OverlayWindow : Window
         }
     }
 
-    public void SetEditLayout(bool editLayout)
+    public void SetEditLayout(bool editLayout, bool snapToGrid = true)
     {
         _editLayout = editLayout;
+        _snapToGrid = snapToGrid;
         _frameBorder.BorderThickness = editLayout ? new Thickness(2) : new Thickness(0);
         _frameBorder.BorderBrush = editLayout ? EditBorderBrush : Brushes.Transparent;
         Cursor = editLayout ? Cursors.SizeAll : Cursors.Arrow;
@@ -94,6 +97,23 @@ public sealed class OverlayWindow : Window
             try
             {
                 DragMove();
+                if (_snapToGrid && _gridSize > 0)
+                {
+                    var snappedLeft = Math.Round(Left / _gridSize) * _gridSize;
+                    var snappedTop = Math.Round(Top / _gridSize) * _gridSize;
+                    _suppressBoundsEvent = true;
+                    try
+                    {
+                        Left = snappedLeft;
+                        Top = snappedTop;
+                    }
+                    finally
+                    {
+                        _suppressBoundsEvent = false;
+                    }
+
+                    BoundsChanged?.Invoke(WidgetId, Left, Top, Width, Height);
+                }
             }
             catch (InvalidOperationException)
             {

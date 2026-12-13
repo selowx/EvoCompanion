@@ -6,6 +6,7 @@ namespace EvoCompanion.App.Shell;
 
 public sealed partial class ActionBindingRowViewModel : ObservableObject
 {
+    private readonly Action<ActionBindingRowViewModel> _learnKeyAction;
     private readonly Action<ActionBindingRowViewModel> _applyAction;
     private readonly Action<ActionBindingRowViewModel> _clearAction;
 
@@ -14,6 +15,7 @@ public sealed partial class ActionBindingRowViewModel : ObservableObject
         LogicalActionDef definition,
         string outputKind,
         string outputArg,
+        Action<ActionBindingRowViewModel> learnKeyAction,
         Action<ActionBindingRowViewModel> applyAction,
         Action<ActionBindingRowViewModel> clearAction)
     {
@@ -21,6 +23,7 @@ public sealed partial class ActionBindingRowViewModel : ObservableObject
         Definition = definition;
         _outputKind = outputKind;
         _outputArg = outputArg;
+        _learnKeyAction = learnKeyAction;
         _applyAction = applyAction;
         _clearAction = clearAction;
     }
@@ -37,7 +40,13 @@ public sealed partial class ActionBindingRowViewModel : ObservableObject
     [ObservableProperty]
     private string _outputArg;
 
+    [ObservableProperty]
+    private bool _isLearning;
+
     public string[] AvailableOutputKinds { get; } = ["Unbound", "Key", "VJoyButton", "VJoyAxis"];
+
+    [RelayCommand]
+    private void LearnKey() => _learnKeyAction(this);
 
     [RelayCommand]
     private void Apply() => _applyAction(this);

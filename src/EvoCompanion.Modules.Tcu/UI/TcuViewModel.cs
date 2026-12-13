@@ -43,6 +43,8 @@ public sealed partial class TcuViewModel : ObservableObject
     [ObservableProperty] private YieldResumeMode _yieldResume = YieldResumeMode.AutoNeutral;
     [ObservableProperty] private PrndNeutralBehavior _prndNeutral = PrndNeutralBehavior.HoldLast;
     [ObservableProperty] private double _manualTimeoutSeconds = 8.0;
+    [ObservableProperty] private double _paddleHoldToAutoSeconds = 1.5;
+    [ObservableProperty] private bool _manualAntiStallEnabled = true;
     [ObservableProperty] private bool _suspendInPit = true;
     [ObservableProperty] private bool _driftMode;
     [ObservableProperty] private bool _gatesBoundInGame;
@@ -82,6 +84,8 @@ public sealed partial class TcuViewModel : ObservableObject
         YieldResume = s.YieldResume;
         PrndNeutral = s.PrndNeutral;
         ManualTimeoutSeconds = s.ManualTimeoutSeconds;
+        PaddleHoldToAutoSeconds = s.PaddleHoldToAutoSeconds;
+        ManualAntiStallEnabled = s.ManualAntiStallEnabled;
         SuspendInPit = s.SuspendInPit;
         DriftMode = s.DriftMode;
         GatesBoundInGame = s.GatesBoundInGame;
@@ -128,6 +132,8 @@ public sealed partial class TcuViewModel : ObservableObject
             YieldResume = YieldResume,
             PrndNeutral = PrndNeutral,
             ManualTimeoutSeconds = Math.Clamp(ManualTimeoutSeconds, 1.0, 60.0),
+            PaddleHoldToAutoSeconds = Math.Clamp(PaddleHoldToAutoSeconds, 0.0, 10.0),
+            ManualAntiStallEnabled = ManualAntiStallEnabled,
             SuspendInPit = SuspendInPit,
             DriftMode = DriftMode,
             GatesBoundInGame = GatesBoundInGame,

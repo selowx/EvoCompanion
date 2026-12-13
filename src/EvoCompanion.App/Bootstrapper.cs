@@ -135,7 +135,7 @@ public sealed class Bootstrapper : IDisposable
 
         profileManager.CarSettingsMutated += layeredSettings.Invalidate;
 
-        var telemetryService = new TelemetryService(telemetryHub, loggerFactory);
+        var telemetryService = new TelemetryService(telemetryHub, clock, loggerFactory);
 
         var catalog = ModuleCatalog.CreateDefault();
         var modules = new List<IModule>();

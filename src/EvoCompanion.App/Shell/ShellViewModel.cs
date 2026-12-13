@@ -22,6 +22,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private readonly List<NotificationMessage> _notifBuffer = new(32);
 
     private BindingRowViewModel? _learningRow;
+    private ActionBindingRowViewModel? _learningActionRow;
 
     public ShellViewModel(Bootstrapper app)
     {
@@ -65,6 +66,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private bool _hideOverlaysWhenGameNotRunning = true;
     [ObservableProperty] private bool _editOverlayLayoutMode;
+    [ObservableProperty] private bool _snapOverlaysToGrid = true;
 
     [ObservableProperty] private TelemetrySourceKind _selectedTelemetrySource;
     [ObservableProperty] private string _selectedMockScenario;
@@ -101,6 +103,11 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     partial void OnHideOverlaysWhenGameNotRunningChanged(bool value)
     {
         _overlayManager.SetHideWhenGameNotRunning(value);
+    }
+
+    partial void OnSnapOverlaysToGridChanged(bool value)
+    {
+        _overlayManager.SnapToGrid = value;
     }
 
     partial void OnEditOverlayLayoutModeChanged(bool value)
@@ -226,6 +233,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 def,
                 kind,
                 arg,
+                StartLearningActionKey,
                 ApplyActionBinding,
                 ClearActionBinding));
         }
@@ -273,6 +281,53 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         });
     }
 
+    private void StartLearningActionKey(ActionBindingRowViewModel row)
+    {
+        CancelLearning(null);
+        _learningActionRow = row;
+        row.IsLearning = true;
+        row.OutputKind = "Key";
+        row.OutputArg = "Press any keyboard key (10s)...";
+        _learnTimeoutTimer.Start();
+
+        _app.InputService.BeginLearn(learned =>
+        {
+            Application.Current?.Dispatcher.BeginInvoke(() =>
+            {
+                _learnTimeoutTimer.Stop();
+                if (_learningActionRow is null)
+                {
+                    return;
+                }
+
+                var target = _learningActionRow;
+                _learningActionRow = null;
+                target.IsLearning = false;
+
+                if (learned is not KeyInputBinding kb)
+                {
+                    var (origKind, origArg) = DescribeOutputBinding(
+                        _app.Bindings.Actions.TryGetValue(target.ActionId, out var existing) ? existing : null);
+                    target.OutputKind = origKind;
+                    target.OutputArg = origArg;
+                    NotificationBanner = "Output Learn Key expects a keyboard key (for vJoy outputs, select VJoyButton and enter e.g. 1:1).";
+                    return;
+                }
+
+                var binding = new KeyOutput(kb.ScanCode, kb.Extended);
+                var updatedActions = new Dictionary<string, OutputBinding>(_app.Bindings.Actions, StringComparer.Ordinal)
+                {
+                    [target.ActionId] = binding
+                };
+                _app.SaveBindings(_app.Bindings with { Actions = updatedActions });
+
+                target.OutputKind = "Key";
+                target.OutputArg = KeyNameHelper.FormatKey(kb.ScanCode, kb.Extended);
+                NotificationBanner = $"Bound output '{target.ActionId}' to Key {target.OutputArg}.";
+            });
+        });
+    }
+
     private void CancelLearning(string? message)
     {
         _learnTimeoutTimer.Stop();
@@ -285,6 +340,16 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 ? string.Join(", ", list.Select(FormatInputBinding))
                 : "(Unbound)";
             _learningRow = null;
+        }
+
+        if (_learningActionRow is not null)
+        {
+            _learningActionRow.IsLearning = false;
+            var (kind, arg) = DescribeOutputBinding(
+                _app.Bindings.Actions.TryGetValue(_learningActionRow.ActionId, out var ob) ? ob : null);
+            _learningActionRow.OutputKind = kind;
+            _learningActionRow.OutputArg = arg;
+            _learningActionRow = null;
         }
 
         if (!string.IsNullOrEmpty(message))
@@ -371,7 +436,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private static string FormatInputBinding(InputBinding binding) => binding switch
     {
-        KeyInputBinding kb => $"Key 0x{kb.ScanCode:X2}{(kb.Extended ? " (Ext)" : "")}",
+        KeyInputBinding kb => $"Key {KeyNameHelper.FormatKey(kb.ScanCode, kb.Extended)}",
         DirectInputButtonBinding db => $"DI Btn {db.Button} ({db.DeviceId[..Math.Min(8, db.DeviceId.Length)]})",
         DirectInputAxisBinding da => $"DI Axis {da.Axis} ({da.DeviceId[..Math.Min(8, da.DeviceId.Length)]})",
         _ => binding.ToString() ?? string.Empty
@@ -379,7 +444,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private static (string Kind, string Arg) DescribeOutputBinding(OutputBinding? binding) => binding switch
     {
-        KeyOutput k => ("Key", $"0x{k.ScanCode:X2}"),
+        KeyOutput k => ("Key", KeyNameHelper.FormatKey(k.ScanCode, k.Extended)),
         VJoyButtonOutput b => ("VJoyButton", $"{b.Device}:{b.Button}"),
         VJoyAxisOutput a => ("VJoyAxis", $"{a.Device}:{a.Axis}"),
         _ => ("Unbound", string.Empty)
@@ -396,6 +461,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (string.Equals(kind, "Key", StringComparison.OrdinalIgnoreCase))
         {
             var trimmed = arg.Trim();
+            var parenIdx = trimmed.IndexOf('(');
+            if (parenIdx > 0)
+            {
+                trimmed = trimmed[..parenIdx].Trim();
+            }
+
             var ok = trimmed.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
                 ? ushort.TryParse(trimmed[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var sc)
                 : ushort.TryParse(trimmed, CultureInfo.InvariantCulture, out sc);

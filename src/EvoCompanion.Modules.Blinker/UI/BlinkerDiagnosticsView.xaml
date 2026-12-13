@@ -41,7 +41,7 @@
             <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding EmitStatsText}" Margin="0,3" />
 
             <TextBlock Grid.Row="4" Grid.Column="0" Text="Status Note:" FontWeight="SemiBold" Margin="0,3" />
-            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding UnavailableReason}" Foreground="#B71C1C" Margin="0,3" />
+            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding UnavailableReason}" Foreground="#FF6B6B" Margin="0,3" />
         </Grid>
     </StackPanel>
 </UserControl>

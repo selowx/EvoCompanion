@@ -10,7 +10,9 @@ public sealed class OverlayManager : IDisposable
     private readonly Bootstrapper _app;
     private readonly Dictionary<string, OverlayWidgetDef> _definitions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OverlayWindow> _windows = new(StringComparer.Ordinal);
+    private OverlayGridWindow? _gridWindow;
     private bool _editLayout;
+    private bool _snapToGrid = true;
     private bool _disposed;
 
     public OverlayManager(Bootstrapper app)
@@ -28,6 +30,15 @@ public sealed class OverlayManager : IDisposable
 
     public IReadOnlyCollection<OverlayWidgetDef> Widgets => _definitions.Values;
     public bool IsEditLayoutMode => _editLayout;
+    public bool SnapToGrid
+    {
+        get => _snapToGrid;
+        set
+        {
+            _snapToGrid = value;
+            SyncWindows(_app.TelemetryHub.Latest.Status);
+        }
+    }
 
     public OverlayWidgetLayout GetLayout(string widgetId)
     {
@@ -124,6 +135,7 @@ public sealed class OverlayManager : IDisposable
         }
 
         _disposed = true;
+        CloseGridWindow();
         foreach (var win in _windows.Values)
         {
             win.Close();
@@ -132,8 +144,35 @@ public sealed class OverlayManager : IDisposable
         _windows.Clear();
     }
 
+    private void SyncGridWindow()
+    {
+        if (_editLayout)
+        {
+            if (_gridWindow is null)
+            {
+                _gridWindow = new OverlayGridWindow();
+                _gridWindow.Show();
+            }
+        }
+        else
+        {
+            CloseGridWindow();
+        }
+    }
+
+    private void CloseGridWindow()
+    {
+        if (_gridWindow is not null)
+        {
+            _gridWindow.Close();
+            _gridWindow = null;
+        }
+    }
+
     private void SyncWindows(GameStatus status)
     {
+        SyncGridWindow();
+
         foreach (var (id, def) in _definitions)
         {
             var layout = GetLayout(id);
@@ -165,7 +204,7 @@ public sealed class OverlayManager : IDisposable
                 window.ApplyLayout(layout);
             }
 
-            window.SetEditLayout(_editLayout);
+            window.SetEditLayout(_editLayout, _snapToGrid);
 
             if (shouldShow)
             {

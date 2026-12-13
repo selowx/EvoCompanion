@@ -89,7 +89,7 @@
                 <Button Content="Reset Defaults" Command="{Binding ResetDefaultsCommand}" Padding="12,5" />
             </StackPanel>
 
-            <TextBlock Text="{Binding StatusMessage}" Foreground="#2E7D32" Margin="0,8,0,0" />
+            <TextBlock Text="{Binding StatusMessage}" Foreground="#50FA7B" Margin="0,8,0,0" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

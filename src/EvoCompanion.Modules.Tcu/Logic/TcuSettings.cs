@@ -23,6 +23,8 @@ public sealed record TcuSettings
 
     // Override & H-shifter modes (TCU.md §10, §11)
     public double ManualTimeoutSeconds { get; init; } = 8.0;
+    public double PaddleHoldToAutoSeconds { get; init; } = 1.5;
+    public bool ManualAntiStallEnabled { get; init; } = true;
     public bool SuspendInPit { get; init; } = true;
     public HShifterMode HShifterMode { get; init; } = HShifterMode.Off;
     public YieldResumeMode YieldResume { get; init; } = YieldResumeMode.AutoNeutral;

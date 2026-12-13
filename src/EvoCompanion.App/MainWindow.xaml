@@ -147,22 +147,23 @@
                                   AutoGenerateColumns="False"
                                   CanUserAddRows="False">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Module" Binding="{Binding ModuleGroup}" IsReadOnly="True" Width="90" />
-                                <DataGridTextColumn Header="Action ID" Binding="{Binding ActionId}" IsReadOnly="True" Width="180" />
-                                <DataGridComboBoxColumn Header="Output"
-                                                        SelectedItemBinding="{Binding OutputKind}"
-                                                        Width="120">
-                                    <DataGridComboBoxColumn.EditingElementStyle>
-                                        <Style TargetType="ComboBox">
-                                            <Setter Property="ItemsSource" Value="{Binding AvailableOutputKinds}" />
-                                        </Style>
-                                    </DataGridComboBoxColumn.EditingElementStyle>
-                                </DataGridComboBoxColumn>
-                                <DataGridTextColumn Header="Target (e.g. 0x1E or 1:1)" Binding="{Binding OutputArg}" Width="*" />
-                                <DataGridTemplateColumn Header="Save" Width="150">
+                                <DataGridTextColumn Header="Module" Binding="{Binding ModuleGroup}" IsReadOnly="True" Width="80" />
+                                <DataGridTextColumn Header="Action ID" Binding="{Binding ActionId}" IsReadOnly="True" Width="170" />
+                                <DataGridTemplateColumn Header="Output" Width="125">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding AvailableOutputKinds}"
+                                                      SelectedItem="{Binding OutputKind, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                      Margin="2,1" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Target (click Learn Key, or type 1:1 for vJoy)" Binding="{Binding OutputArg, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                                <DataGridTemplateColumn Header="Actions" Width="230">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal">
+                                                <Button Content="Learn Key" Command="{Binding LearnKeyCommand}" Padding="8,2" Margin="2" />
                                                 <Button Content="Apply" Command="{Binding ApplyCommand}" Padding="8,2" Margin="2" />
                                                 <Button Content="Clear" Command="{Binding ClearCommand}" Padding="8,2" Margin="2" />
                                             </StackPanel>
@@ -213,6 +214,11 @@
                                       IsChecked="{Binding EditOverlayLayoutMode}"
                                       Foreground="#FFD166"
                                       FontWeight="SemiBold"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,20,0" />
+                            <CheckBox Content="Snap to Grid (20 px)"
+                                      IsChecked="{Binding SnapOverlaysToGrid}"
+                                      Foreground="#E8ECF2"
                                       VerticalAlignment="Center" />
                         </StackPanel>
                     </StackPanel>

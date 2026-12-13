@@ -132,4 +132,102 @@ public sealed class OverrideStateMachineTests
         sm.Update(2.0, LiveFrame(3), in sig, [new LogicalInputEvent("tcu.manual_toggle", LogicalInputEventType.Pressed, 1f, 2.0)], state, settings, false, ref sel, ref mode, out _, out _, out _);
         Assert.Equal(TcuState.Auto, sm.State);
     }
+
+    [Fact]
+    public void HoldRightPaddleFor15Seconds_ExitsManualTempAndManualLockedBackToAuto()
+    {
+        var sm = new OverrideStateMachine();
+        var state = new DictInputState();
+        var settings = new TcuSettings { PaddleHoldToAutoSeconds = 1.5 };
+        var sel = TcuSelector.S;
+        var mode = TcuMode.Sport;
+        var sig = default(ConditionedSignals);
+
+        // Enter ManualTemp via paddle press
+        sm.Update(1.0, LiveFrame(3), in sig, [new LogicalInputEvent("tcu.paddle_up", LogicalInputEventType.Pressed, 1f, 1.0)], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.ManualTemp, sm.State);
+
+        // Hold right paddle for 1.0 s -> still ManualTemp
+        state.Held.Add("tcu.paddle_up");
+        sm.Update(2.0, LiveFrame(3), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        sm.Update(3.0, LiveFrame(3), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.ManualTemp, sm.State);
+
+        // Hold reaches 1.5 s (t=3.5) -> immediately returns to Auto!
+        sm.Update(3.55, LiveFrame(3), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.Auto, sm.State);
+
+        // Release, enter ManualLocked, then hold right paddle for 1.5 s -> returns to Auto
+        state.Held.Remove("tcu.paddle_up");
+        sm.Update(4.0, LiveFrame(3), in sig, [new LogicalInputEvent("tcu.manual_toggle", LogicalInputEventType.Pressed, 1f, 4.0)], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.ManualLocked, sm.State);
+
+        state.Held.Add("tcu.paddle_up");
+        sm.Update(5.0, LiveFrame(3), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        sm.Update(6.55, LiveFrame(3), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.Auto, sm.State);
+    }
+
+    [Fact]
+    public void ManualAntiStall_DownshiftsHighGearWhenStopping_AndFullThrottleLimiterGuardHandlesBounce()
+    {
+        var planner = new ShiftPlanner();
+        var settings = new TcuSettings();
+        var profile = settings.Sport;
+        var curves = new ShiftCurves(profile.UpshiftRpmRatio, profile.DownshiftRpmRatio);
+        var learner = new GearRatioLearner();
+
+        // Stopping in 5th gear in Manual mode -> anti-stall requests Downshift
+        var stoppingInput = new PlannerInput
+        {
+            Time = 10.0,
+            Dt = 0.05,
+            Frame = TelemetryFrame.Empty with { Status = GameStatus.Live, IsFresh = true, Gear = 5, Rpm = 900f, MaxRpm = 7000f, SpeedKmh = 4.0f, Throttle = 0f },
+            Signals = default,
+            Settings = settings,
+            Profile = profile,
+            Curves = curves,
+            Learner = learner,
+            LastShiftTime = 0.0,
+            LastUpshiftTime = 0.0,
+            MaxGear = 6,
+            Selector = TcuSelector.S
+        };
+
+        var antiStall = planner.EvaluateManualAntiStall(in stoppingInput);
+        Assert.Equal(ShiftDecisionKind.Down, antiStall.Kind);
+        Assert.Equal(ShiftDecisionReason.LowSpeedStop, antiStall.Reason);
+
+        // Full throttle + cornering hold + bouncing around 96.5%..95.5% of MaxRpm -> LimiterGuard still upshifts!
+        var decision = ShiftDecision.None();
+        for (var i = 0; i < 12; i++)
+        {
+            var rpm = (i % 3 == 1) ? 6700f : 6770f; // 0.957 / 0.967 bounce
+            var input = new PlannerInput
+            {
+                Time = 20.0 + i * 0.03,
+                Dt = 0.03,
+                Frame = TelemetryFrame.Empty with { Status = GameStatus.Live, IsFresh = true, Gear = 2, Rpm = rpm, MaxRpm = 7000f, SpeedKmh = 110f, Throttle = 1.0f },
+                Signals = new ConditionedSignals(1.0f, 1.0f, 0f, 1.0f, 0f, Cornering: true, Braking: false, SteerAbsDeg: 30f),
+                Settings = settings,
+                Profile = profile,
+                Curves = curves,
+                Learner = learner,
+                Holds = TcuHoldFlags.Cornering,
+                LastShiftTime = 0.0,
+                LastUpshiftTime = 0.0,
+                MaxGear = 6,
+                Selector = TcuSelector.S
+            };
+
+            decision = planner.Evaluate(in input);
+            if (decision.Kind == ShiftDecisionKind.Up)
+            {
+                break;
+            }
+        }
+
+        Assert.Equal(ShiftDecisionKind.Up, decision.Kind);
+        Assert.Equal(ShiftDecisionReason.LimiterGuard, decision.Reason);
+    }
 }

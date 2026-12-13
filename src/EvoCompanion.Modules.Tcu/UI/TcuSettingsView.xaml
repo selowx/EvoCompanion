@@ -26,6 +26,7 @@
                     <RowDefinition Height="30" />
                     <RowDefinition Height="30" />
                     <RowDefinition Height="30" />
+                    <RowDefinition Height="30" />
                 </Grid.RowDefinitions>
 
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Driving Mode:" VerticalAlignment="Center" />
@@ -52,10 +53,14 @@
                 <TextBlock Grid.Row="7" Grid.Column="0" Text="Manual Override Timeout (s):" VerticalAlignment="Center" />
                 <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding ManualTimeoutSeconds}" Margin="0,2" />
 
-                <TextBlock Grid.Row="8" Grid.Column="0" Text="Shift Pulse Duration (ms):" VerticalAlignment="Center" />
-                <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding PulseMs}" Margin="0,2" />
+                <TextBlock Grid.Row="8" Grid.Column="0" Text="Hold Right Paddle to Auto (s):" VerticalAlignment="Center" />
+                <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding PaddleHoldToAutoSeconds}" Margin="0,2" />
+
+                <TextBlock Grid.Row="9" Grid.Column="0" Text="Shift Pulse Duration (ms):" VerticalAlignment="Center" />
+                <TextBox Grid.Row="9" Grid.Column="1" Text="{Binding PulseMs}" Margin="0,2" />
             </Grid>
 
+            <CheckBox Content="Anti-stall auto-downshift when stopping in Manual mode" IsChecked="{Binding ManualAntiStallEnabled}" Margin="0,3" />
             <CheckBox Content="Suspend TCU in pit lane" IsChecked="{Binding SuspendInPit}" Margin="0,3" />
             <CheckBox Content="Drift Mode (hold gear during high-LatG slip, disables limiter guard)" IsChecked="{Binding DriftMode}" Margin="0,3" />
             <CheckBox Content="My physical H-shifter gates are bound directly in AC EVO" IsChecked="{Binding GatesBoundInGame}" Margin="0,3,0,10" />
