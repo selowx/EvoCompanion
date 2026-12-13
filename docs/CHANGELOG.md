@@ -5,3 +5,4 @@
 - M1: Implemented Core contracts (Telemetry, Input, Actions, Modules, Timing, Config), SpscRing, and pure utilities (35/35 tests passed; 10/10 SpscRing stress runs passed).
 - M2: Implemented TelemetryHub, ModuleHost with fault isolation, ModuleRegistrar, DiagnosticsHub, and TickLoop (46/46 tests passed).
 - M3: Implemented InputRouter, BindingLearner, ActionDispatcher, ActionSinkForModule, NullEmitter, and all action gates (60/60 tests passed).
+- M4: Implemented JsonConfigStore, AppSettings, BindingsFile, CarProfile, ProfileManager, SettingsLayering, LayeredSettingsView, and CarIdNormalizer (73/73 tests passed).
