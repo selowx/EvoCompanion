@@ -2,7 +2,210 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="EvoCompanion"
-        Height="600"
-        Width="900">
-    <Grid />
+        Height="720"
+        Width="1080"
+        Background="#16181D"
+        Foreground="#E8ECF2">
+    <DockPanel Margin="12">
+        <!-- Non-modal notification bar (S7: never pop modal dialogs while game is Live) -->
+        <Border DockPanel.Dock="Top"
+                Background="#2A2F3A"
+                CornerRadius="4"
+                Padding="10,6"
+                Margin="0,0,0,8">
+            <DockPanel>
+                <Button DockPanel.Dock="Right"
+                        Content="Dismiss"
+                        Command="{Binding DismissNotificationCommand}"
+                        Padding="8,2"
+                        Margin="8,0,0,0" />
+                <TextBlock Text="{Binding NotificationBanner}"
+                           VerticalAlignment="Center"
+                           Foreground="#FFD166" />
+            </DockPanel>
+        </Border>
+
+        <TabControl Background="#1E222B" BorderBrush="#2E3442">
+            <TabItem Header="Dashboard">
+                <StackPanel Margin="16">
+                    <TextBlock Text="EvoCompanion Runtime" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="180" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="28" />
+                            <RowDefinition Height="28" />
+                            <RowDefinition Height="28" />
+                            <RowDefinition Height="28" />
+                            <RowDefinition Height="28" />
+                            <RowDefinition Height="28" />
+                            <RowDefinition Height="28" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Telemetry Source:" Foreground="#9AA4B2" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding SourceStatus}" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Game Status:" Foreground="#9AA4B2" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding GameStatusText}" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Current Car:" Foreground="#9AA4B2" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CurrentCar}" />
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Module Loop:" Foreground="#9AA4B2" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding TickStats}" />
+
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Dropped Actions:" Foreground="#9AA4B2" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DroppedActions}" />
+
+                        <TextBlock Grid.Row="5" Grid.Column="0" Text="vJoy Status:" Foreground="#9AA4B2" />
+                        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding VJoyStatus}" />
+
+                        <TextBlock Grid.Row="6" Grid.Column="0" Text="Kill Switch:" Foreground="#9AA4B2" />
+                        <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding KillSwitchStatus}" />
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                        <CheckBox Content="Master Output Enable"
+                                  IsChecked="{Binding MasterEnabled}"
+                                  Foreground="#E8ECF2"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,16,0" />
+                        <Button Content="Toggle Kill Switch"
+                                Command="{Binding ToggleKillSwitchCommand}"
+                                Padding="12,4" />
+                    </StackPanel>
+
+                    <TextBlock Text="Switch Telemetry Source" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,8" />
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox Width="140"
+                                  ItemsSource="{Binding TelemetrySources}"
+                                  SelectedItem="{Binding SelectedTelemetrySource}"
+                                  Margin="0,0,8,0" />
+                        <ComboBox Width="160"
+                                  ItemsSource="{Binding MockScenarios}"
+                                  SelectedItem="{Binding SelectedMockScenario}"
+                                  Margin="0,0,8,0" />
+                        <Button Content="Apply Source"
+                                Command="{Binding ApplyTelemetrySourceCommand}"
+                                Padding="12,4" />
+                    </StackPanel>
+                </StackPanel>
+            </TabItem>
+
+            <TabItem Header="Telemetry">
+                <StackPanel Margin="16">
+                    <TextBlock Text="Live Normalized Telemetry (30 Hz)" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <TextBlock Text="{Binding GearText, StringFormat='Gear: {0}'}" FontSize="24" FontWeight="Bold" Margin="0,0,0,8" />
+                    <TextBlock Text="{Binding RpmText, StringFormat='RPM: {0}'}" FontSize="15" Margin="0,2" />
+                    <TextBlock Text="{Binding SpeedText, StringFormat='Speed: {0}'}" FontSize="15" Margin="0,2" />
+                    <TextBlock Text="{Binding PedalsText, StringFormat='Pedals: {0}'}" FontSize="15" Margin="0,2" />
+                    <TextBlock Text="{Binding SteerGText}" FontSize="15" Margin="0,2" />
+                    <TextBlock Text="{Binding FfbText, StringFormat='FinalFF: {0}'}" FontSize="15" Margin="0,2" />
+                    <TextBlock Text="{Binding FlagsText, StringFormat='Flags: {0}'}" FontSize="15" Margin="0,2" />
+                    <TextBlock Text="{Binding IndicatorsText, StringFormat='Indicators: {0}'}" FontSize="15" Margin="0,2" />
+                </StackPanel>
+            </TabItem>
+
+            <TabItem Header="Bindings">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <TextBlock DockPanel.Dock="Top" Text="Logical Inputs" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <DataGrid ItemsSource="{Binding InputBindingRows}"
+                                  AutoGenerateColumns="False"
+                                  CanUserAddRows="False"
+                                  IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Module" Binding="{Binding ModuleGroup}" Width="90" />
+                                <DataGridTextColumn Header="Input ID" Binding="{Binding InputId}" Width="180" />
+                                <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="180" />
+                                <DataGridTextColumn Header="Binding" Binding="{Binding BindingSummary}" Width="*" />
+                                <DataGridTemplateColumn Header="Actions" Width="150">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="Learn" Command="{Binding LearnCommand}" Padding="8,2" Margin="2" />
+                                                <Button Content="Clear" Command="{Binding ClearCommand}" Padding="8,2" Margin="2" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+
+                    <DockPanel Grid.Row="1">
+                        <TextBlock DockPanel.Dock="Top" Text="Logical Output Actions" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <DataGrid ItemsSource="{Binding ActionBindingRows}"
+                                  AutoGenerateColumns="False"
+                                  CanUserAddRows="False">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Module" Binding="{Binding ModuleGroup}" IsReadOnly="True" Width="90" />
+                                <DataGridTextColumn Header="Action ID" Binding="{Binding ActionId}" IsReadOnly="True" Width="180" />
+                                <DataGridComboBoxColumn Header="Output"
+                                                        SelectedItemBinding="{Binding OutputKind}"
+                                                        Width="120">
+                                    <DataGridComboBoxColumn.EditingElementStyle>
+                                        <Style TargetType="ComboBox">
+                                            <Setter Property="ItemsSource" Value="{Binding AvailableOutputKinds}" />
+                                        </Style>
+                                    </DataGridComboBoxColumn.EditingElementStyle>
+                                </DataGridComboBoxColumn>
+                                <DataGridTextColumn Header="Target (e.g. 0x1E or 1:1)" Binding="{Binding OutputArg}" Width="*" />
+                                <DataGridTemplateColumn Header="Save" Width="150">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="Apply" Command="{Binding ApplyCommand}" Padding="8,2" Margin="2" />
+                                                <Button Content="Clear" Command="{Binding ClearCommand}" Padding="8,2" Margin="2" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Modules">
+                <TabControl ItemsSource="{Binding ModuleTabs}" Margin="8">
+                    <TabControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding DisplayName}" />
+                        </DataTemplate>
+                    </TabControl.ItemTemplate>
+                    <TabControl.ContentTemplate>
+                        <DataTemplate>
+                            <TabControl Margin="6">
+                                <TabItem Header="Settings">
+                                    <ContentPresenter Content="{Binding SettingsView}" />
+                                </TabItem>
+                                <TabItem Header="Diagnostics">
+                                    <ContentPresenter Content="{Binding DiagnosticsView}" />
+                                </TabItem>
+                            </TabControl>
+                        </DataTemplate>
+                    </TabControl.ContentTemplate>
+                </TabControl>
+            </TabItem>
+
+            <TabItem Header="Log">
+                <TextBox Text="{Binding LogText, Mode=OneWay}"
+                         IsReadOnly="True"
+                         VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Auto"
+                         FontFamily="Consolas"
+                         Background="#111318"
+                         Foreground="#CFD8E3"
+                         Margin="8" />
+            </TabItem>
+        </TabControl>
+    </DockPanel>
 </Window>

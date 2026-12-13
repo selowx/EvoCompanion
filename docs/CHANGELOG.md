@@ -10,3 +10,4 @@
 - M6: Implemented read-only AC EVO shared memory adapter (Interop structs from wrapper.hpp, GameProcessWatcher, SharedMemoryReader, AcEvoFrameMapper, AcEvoTelemetrySource) and Probe tool (96/96 tests passed).
 - M7: Implemented passive Windows input listeners (HiddenWindow, DeviceCatalog excluding vJoy, DirectInputListener, LowLevelKeyboardHook ignoring LLKHF_INJECTED) and Probe --inputs mode (102/102 tests passed).
 - M8: Implemented HighResolutionTickTimer, SendInputEmitter, VJoyNative/VJoyEmitter, CompositeEmitter, Win32ForegroundProbe, DispatcherRunner, and Probe --test-output mode (104/104 tests passed).
+- M9: Implemented UI.Abstractions contracts and WPF App Shell (Bootstrapper, Serilog + in-memory log sink, single-instance mutex, Telemetry/Input/Dispatcher/ModuleThread/ShutdownGuard services, Dashboard/Telemetry/Bindings/Modules/Log tabs) (106/106 tests passed).
