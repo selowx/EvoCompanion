@@ -42,6 +42,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         BuildModuleTabs();
         BuildOverlayRows();
 
+        _app.InputService.EscapePressed += OnGlobalEscapePressed;
+
         _refreshTimer = new DispatcherTimer(DispatcherPriority.Normal)
         {
             Interval = TimeSpan.FromMilliseconds(33) // ~30 Hz UI snapshot refresh
@@ -153,10 +155,29 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _app.InputService.EscapePressed -= OnGlobalEscapePressed;
         _refreshTimer.Stop();
         _learnTimeoutTimer.Stop();
         _app.InputService.CancelLearn();
         _overlayManager.Dispose();
+    }
+
+    private void OnGlobalEscapePressed()
+    {
+        if (!_overlayManager.IsEditLayoutMode)
+        {
+            return;
+        }
+
+        Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (EditOverlayLayoutMode || _overlayManager.IsEditLayoutMode)
+            {
+                _overlayManager.ExitEditLayout();
+                EditOverlayLayoutMode = false;
+                NotificationBanner = "Exited Overlay Edit Layout mode (ESC).";
+            }
+        });
     }
 
     private void OnRefreshTick(object? sender, EventArgs e)

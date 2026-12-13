@@ -34,25 +34,32 @@ public sealed class OverlayLayoutTests
     }
 
     [Fact]
-    public void TrySetEditMode_RefusedWhileGameIsLive_AllowedWhenNotLive()
+    public void TrySetEditMode_RespectsAllowWhileLiveFlag()
     {
-        var allowedWhenLive = OverlayLayout.TrySetEditMode(true, GameStatus.Live, out var activeLive, out var reasonLive);
+        // Default allows editing while Live (so overlays can be aligned over in-game HUD, exiting via ESC)
+        var allowedDefaultLive = OverlayLayout.TrySetEditMode(true, GameStatus.Live, out var activeDefaultLive, out var reasonDefaultLive);
+        Assert.True(allowedDefaultLive);
+        Assert.True(activeDefaultLive);
+        Assert.Null(reasonDefaultLive);
+
+        // Strict guard option refuses while Live and allows when paused/not running
+        var allowedWhenLive = OverlayLayout.TrySetEditMode(true, GameStatus.Live, out var activeLive, out var reasonLive, allowWhileLive: false);
         Assert.False(allowedWhenLive);
         Assert.False(activeLive);
         Assert.False(string.IsNullOrEmpty(reasonLive));
 
-        var allowedWhenPaused = OverlayLayout.TrySetEditMode(true, GameStatus.Paused, out var activePaused, out var reasonPaused);
+        var allowedWhenPaused = OverlayLayout.TrySetEditMode(true, GameStatus.Paused, out var activePaused, out var reasonPaused, allowWhileLive: false);
         Assert.True(allowedWhenPaused);
         Assert.True(activePaused);
         Assert.Null(reasonPaused);
 
-        var allowedWhenNotRunning = OverlayLayout.TrySetEditMode(true, GameStatus.NotRunning, out var activeOff, out var reasonOff);
+        var allowedWhenNotRunning = OverlayLayout.TrySetEditMode(true, GameStatus.NotRunning, out var activeOff, out var reasonOff, allowWhileLive: false);
         Assert.True(allowedWhenNotRunning);
         Assert.True(activeOff);
         Assert.Null(reasonOff);
 
         // Exiting edit mode is always allowed even if Live
-        var exitWhenLive = OverlayLayout.TrySetEditMode(false, GameStatus.Live, out var activeAfterExit, out _);
+        var exitWhenLive = OverlayLayout.TrySetEditMode(false, GameStatus.Live, out var activeAfterExit, out _, allowWhileLive: false);
         Assert.True(exitWhenLive);
         Assert.False(activeAfterExit);
     }

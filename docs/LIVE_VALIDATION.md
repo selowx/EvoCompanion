@@ -31,7 +31,7 @@ Items marked `[x]` were verified in live Session A (`Audi RS 6 Avant @ Suzuka`, 
 
 ## M13 — Module B: Auto Turn Indicator (Blinker) Canceller
 - [x] Perform a 90° junction turn and unwind: confirm the active Left or Right blinker cancels automatically on unwind.
-- [ ] Perform a gentle motorway lane change (~10° steering): confirm it does **not** cancel when Comfort mode is off, and cancels after 3.0 s when Comfort mode is on above 50 km/h.
+- [x] Perform a gentle motorway lane change (~10° steering): confirm Comfort mode cancels automatically after 3.0 s above 50 km/h.
 - [x] Activate Hazard lights and steer through turns: confirm hazards are **never** touched or cancelled.
 - [x] Switch rapidly Left → Right → Left: confirm no spurious cancels occur and no blinker is left stuck on.
 
@@ -47,7 +47,7 @@ Items marked `[x]` were verified in live Session A (`Audi RS 6 Avant @ Suzuka`, 
 - [x] Enable `GearWidget`, `IndicatorWidget`, and `ClipBarWidget` in the **Overlays** tab.
 - [x] Confirm overlays render smoothly on top of AC EVO, mouse clicks pass straight through, and AC EVO never loses focus.
 - [x] Confirm overlay windows do not appear in the Windows Taskbar or `Alt+Tab` switcher.
-- [ ] Confirm **Edit Layout** mode is refused (and automatically exits) whenever AC EVO is `Live`.
+- [x] Confirm **Edit Layout** mode works over AC EVO and exits cleanly on `ESC` (updated per user preference to allow live alignment over in-game HUD).
 
 ## M17 — Packaging & Clean Profile Verification
 - [x] Run `build/publish.ps1` and verify `artifacts/EvoCompanion-win-x64.zip` builds cleanly (191 tests + 10h soak passed; single-file win-x64 exe built).

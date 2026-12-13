@@ -46,6 +46,7 @@ public sealed class InputService : IDisposable
     }
 
     public IInputState InputState => _router.State;
+    public event Action? EscapePressed;
 
     public void Start()
     {
@@ -110,6 +111,11 @@ public sealed class InputService : IDisposable
         {
             callback(learned);
             return;
+        }
+
+        if (raw.SourceKind == RawInputSourceKind.Key && raw.Index == 0x01 && raw.Value > 0.5f)
+        {
+            EscapePressed?.Invoke();
         }
 
         var routed = _router.Route(in raw);

@@ -74,12 +74,14 @@ public sealed class OverlayWindow : Window
         ApplyLayout(layout);
 
         MouseLeftButtonDown += OnMouseLeftButtonDown;
+        PreviewKeyDown += OnPreviewKeyDown;
         LocationChanged += OnBoundsChanged;
         SizeChanged += OnBoundsChanged;
     }
 
     public string WidgetId { get; }
     public event Action<string, double, double, double, double>? BoundsChanged;
+    public event Action? EscapePressed;
 
     public void ApplyLayout(OverlayWidgetLayout layout)
     {
@@ -184,6 +186,15 @@ public sealed class OverlayWindow : Window
             {
                 // Ignored if mouse released before DragMove started.
             }
+        }
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_editLayout && e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            EscapePressed?.Invoke();
         }
     }
 

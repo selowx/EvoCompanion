@@ -96,7 +96,7 @@ public sealed class OverlayManager : IDisposable
     public bool TrySetEditLayout(bool requested, out string? refusalReason)
     {
         var status = _app.TelemetryHub.Latest.Status;
-        if (!OverlayLayout.TrySetEditMode(requested, status, out var active, out refusalReason))
+        if (!OverlayLayout.TrySetEditMode(requested, status, out var active, out refusalReason, allowWhileLive: true))
         {
             return false;
         }
@@ -104,6 +104,17 @@ public sealed class OverlayManager : IDisposable
         _editLayout = active;
         SyncWindows(status);
         return true;
+    }
+
+    public void ExitEditLayout()
+    {
+        if (!_editLayout)
+        {
+            return;
+        }
+
+        _editLayout = false;
+        SyncWindows(_app.TelemetryHub.Latest.Status);
     }
 
     public void SetHideWhenGameNotRunning(bool hide)
@@ -120,13 +131,6 @@ public sealed class OverlayManager : IDisposable
         }
 
         _killSwitchEngaged = killSwitchEngaged;
-
-        // Enforce S7 safety: automatically exit edit mode if the game becomes Live
-        if (_editLayout && !ClickThroughHelper.CanEnterEditLayout(currentStatus))
-        {
-            _editLayout = false;
-        }
-
         SyncWindows(currentStatus);
     }
 
@@ -200,6 +204,7 @@ public sealed class OverlayManager : IDisposable
                 var content = def.CreateContent(_app.UiContext);
                 window = new OverlayWindow(id, content, layout);
                 window.BoundsChanged += OnOverlayBoundsChanged;
+                window.EscapePressed += ExitEditLayout;
                 _windows[id] = window;
             }
             else

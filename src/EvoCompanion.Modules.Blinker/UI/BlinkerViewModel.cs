@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -17,14 +18,31 @@ public sealed partial class BlinkerViewModel : ObservableObject
     private static readonly SolidColorBrush ArmedBorderBrush = new(Color.FromRgb(0xFF, 0xB8, 0x6C));
     private static readonly SolidColorBrush DefaultBorderBrush = new(Color.FromArgb(0x44, 0xFF, 0xFF, 0xFF));
 
+    private static readonly HashSet<string> AutoSaveProperties = new(StringComparer.Ordinal)
+    {
+        nameof(ArmDeg), nameof(ReturnDeg), nameof(ArmDwell), nameof(ScaleWithLock),
+        nameof(SteerSource), nameof(WheelRotationDeg), nameof(SteerLockDegText),
+        nameof(TrackingSource), nameof(ComfortEnabled), nameof(ComfortDuration),
+        nameof(ComfortMinSpeed), nameof(Cooldown), nameof(ConfirmTimeout), nameof(HazardBlocksLR)
+    };
+
     private readonly IModuleUiContext _ctx;
     private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _autoSaveTimer;
+    private bool _isLoading;
 
     public BlinkerViewModel(IModuleUiContext ctx)
     {
         _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
         SteerSourceModes = Enum.GetValues<SteerSourceMode>();
         TrackingSourceModes = Enum.GetValues<TrackingSourceMode>();
+
+        _autoSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _autoSaveTimer.Tick += (_, _) =>
+        {
+            _autoSaveTimer.Stop();
+            Save(SettingsScope.Global, isAuto: true);
+        };
 
         LoadFromSettings();
 
@@ -66,18 +84,29 @@ public sealed partial class BlinkerViewModel : ObservableObject
     [ObservableProperty] private Brush _widgetBorderBrush = DefaultBorderBrush;
     [ObservableProperty] private string _widgetSubText = "OFF";
 
-    [RelayCommand]
-    private void SaveGlobal() => Save(SettingsScope.Global);
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (!_isLoading && e.PropertyName is not null && AutoSaveProperties.Contains(e.PropertyName))
+        {
+            _autoSaveTimer.Stop();
+            _autoSaveTimer.Start();
+        }
+    }
 
     [RelayCommand]
-    private void SaveForCurrentCar() => Save(SettingsScope.CurrentCar);
+    private void SaveGlobal() => Save(SettingsScope.Global, isAuto: false);
+
+    [RelayCommand]
+    private void SaveForCurrentCar() => Save(SettingsScope.CurrentCar, isAuto: false);
 
     [RelayCommand]
     private void ResetDefaults()
     {
         var defaults = new BlinkerSettings();
         ApplyToProperties(defaults);
-        StatusMessage = "Defaults loaded (click Save to apply).";
+        Save(SettingsScope.Global, isAuto: false);
+        StatusMessage = "Defaults restored and applied.";
     }
 
     private void LoadFromSettings()
@@ -88,25 +117,33 @@ public sealed partial class BlinkerViewModel : ObservableObject
 
     private void ApplyToProperties(BlinkerSettings s)
     {
-        ArmDeg = s.ArmDeg;
-        ReturnDeg = s.ReturnDeg;
-        ArmDwell = s.ArmDwell;
-        ScaleWithLock = s.ScaleWithLock;
-        SteerSource = s.SteerSource;
-        WheelRotationDeg = s.WheelRotationDeg;
-        SteerLockDegText = s.SteerLockDeg.HasValue
-            ? s.SteerLockDeg.Value.ToString("F0", CultureInfo.InvariantCulture)
-            : string.Empty;
-        TrackingSource = s.TrackingSource;
-        ComfortEnabled = s.ComfortEnabled;
-        ComfortDuration = s.ComfortDuration;
-        ComfortMinSpeed = s.ComfortMinSpeed;
-        Cooldown = s.Cooldown;
-        ConfirmTimeout = s.ConfirmTimeout;
-        HazardBlocksLR = s.HazardBlocksLR;
+        _isLoading = true;
+        try
+        {
+            ArmDeg = s.ArmDeg;
+            ReturnDeg = s.ReturnDeg;
+            ArmDwell = s.ArmDwell;
+            ScaleWithLock = s.ScaleWithLock;
+            SteerSource = s.SteerSource;
+            WheelRotationDeg = s.WheelRotationDeg;
+            SteerLockDegText = s.SteerLockDeg.HasValue
+                ? s.SteerLockDeg.Value.ToString("F0", CultureInfo.InvariantCulture)
+                : string.Empty;
+            TrackingSource = s.TrackingSource;
+            ComfortEnabled = s.ComfortEnabled;
+            ComfortDuration = s.ComfortDuration;
+            ComfortMinSpeed = s.ComfortMinSpeed;
+            Cooldown = s.Cooldown;
+            ConfirmTimeout = s.ConfirmTimeout;
+            HazardBlocksLR = s.HazardBlocksLR;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
-    private void Save(SettingsScope scope)
+    private void Save(SettingsScope scope, bool isAuto)
     {
         float? steerLock = null;
         if (!string.IsNullOrWhiteSpace(SteerLockDegText))
@@ -142,9 +179,11 @@ public sealed partial class BlinkerViewModel : ObservableObject
 
         _ctx.SaveSettings(BlinkerModule.ModuleId, updated, scope);
         ApplyToProperties(updated);
-        StatusMessage = scope == SettingsScope.Global
-            ? "Saved global Blinker settings."
-            : "Saved per-car Blinker settings.";
+        StatusMessage = isAuto
+            ? "Applied automatically (Global)."
+            : scope == SettingsScope.Global
+                ? "Saved global Blinker settings."
+                : "Saved per-car Blinker settings.";
     }
 
     private void OnRefreshTick(object? sender, EventArgs e)

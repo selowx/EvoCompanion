@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -14,12 +15,29 @@ public sealed partial class FfbViewModel : ObservableObject
     private static readonly SolidColorBrush AmberBrush = new(Color.FromRgb(0xFF, 0xB8, 0x6C));
     private static readonly SolidColorBrush RedBrush = new(Color.FromRgb(0xFF, 0x55, 0x55));
 
+    private static readonly HashSet<string> AutoSaveProperties = new(StringComparer.Ordinal)
+    {
+        nameof(FfbScale), nameof(SignalIsPostGain), nameof(ClipThreshold), nameof(VertGBaseline),
+        nameof(CurrentGainPct), nameof(NudgerEnabled), nameof(StraightLineNudgeEnabled),
+        nameof(StepPctPerPress), nameof(GainMinPct), nameof(GainMaxPct), nameof(Notes)
+    };
+
     private readonly IModuleUiContext _ctx;
     private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _autoSaveTimer;
+    private bool _isLoading;
 
     public FfbViewModel(IModuleUiContext ctx)
     {
         _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
+
+        _autoSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _autoSaveTimer.Tick += (_, _) =>
+        {
+            _autoSaveTimer.Stop();
+            Save(SettingsScope.Global, isAuto: true);
+        };
+
         LoadFromSettings();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
@@ -63,17 +81,28 @@ public sealed partial class FfbViewModel : ObservableObject
     [ObservableProperty] private float _wizardObservedNewGainPct = 105.0f;
     [ObservableProperty] private string _wizardComputedStepText = "1.00 % / press";
 
-    [RelayCommand]
-    private void SaveGlobal() => Save(SettingsScope.Global);
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (!_isLoading && e.PropertyName is not null && AutoSaveProperties.Contains(e.PropertyName))
+        {
+            _autoSaveTimer.Stop();
+            _autoSaveTimer.Start();
+        }
+    }
 
     [RelayCommand]
-    private void SaveForCurrentCar() => Save(SettingsScope.CurrentCar);
+    private void SaveGlobal() => Save(SettingsScope.Global, isAuto: false);
+
+    [RelayCommand]
+    private void SaveForCurrentCar() => Save(SettingsScope.CurrentCar, isAuto: false);
 
     [RelayCommand]
     private void ResetDefaults()
     {
         ApplyToProperties(new FfbSettings());
-        StatusMessage = "Defaults loaded (click Save to apply).";
+        Save(SettingsScope.Global, isAuto: false);
+        StatusMessage = "Defaults restored and applied.";
     }
 
     [RelayCommand]
@@ -107,8 +136,8 @@ public sealed partial class FfbViewModel : ObservableObject
 
         ComputeWizardStep();
         CurrentGainPct = Math.Clamp(WizardObservedNewGainPct, GainMinPct, GainMaxPct);
-        Save(SettingsScope.Global);
-        Save(SettingsScope.CurrentCar);
+        Save(SettingsScope.Global, isAuto: false);
+        Save(SettingsScope.CurrentCar, isAuto: false);
         StatusMessage = string.Create(
             CultureInfo.InvariantCulture,
             $"Wizard applied: CurrentGain={CurrentGainPct:F1}%, Step={StepPctPerPress:F2}%/press, PostGain={SignalIsPostGain}.");
@@ -131,20 +160,28 @@ public sealed partial class FfbViewModel : ObservableObject
 
     private void ApplyToProperties(FfbSettings s)
     {
-        FfbScale = s.FfbScale;
-        SignalIsPostGain = s.SignalIsPostGain;
-        ClipThreshold = s.ClipThreshold;
-        VertGBaseline = s.VertGBaseline;
-        CurrentGainPct = s.CurrentGainPct;
-        NudgerEnabled = s.NudgerEnabled;
-        StraightLineNudgeEnabled = s.StraightLineNudgeEnabled;
-        StepPctPerPress = s.StepPctPerPress;
-        GainMinPct = s.GainMinPct;
-        GainMaxPct = s.GainMaxPct;
-        Notes = s.Notes;
+        _isLoading = true;
+        try
+        {
+            FfbScale = s.FfbScale;
+            SignalIsPostGain = s.SignalIsPostGain;
+            ClipThreshold = s.ClipThreshold;
+            VertGBaseline = s.VertGBaseline;
+            CurrentGainPct = s.CurrentGainPct;
+            NudgerEnabled = s.NudgerEnabled;
+            StraightLineNudgeEnabled = s.StraightLineNudgeEnabled;
+            StepPctPerPress = s.StepPctPerPress;
+            GainMinPct = s.GainMinPct;
+            GainMaxPct = s.GainMaxPct;
+            Notes = s.Notes;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
-    private void Save(SettingsScope scope)
+    private void Save(SettingsScope scope, bool isAuto)
     {
         var current = _ctx.GetSettings<FfbSettings>(FfbModule.ModuleId);
         var updated = (current with
@@ -164,9 +201,11 @@ public sealed partial class FfbViewModel : ObservableObject
 
         _ctx.SaveSettings(FfbModule.ModuleId, updated, scope);
         ApplyToProperties(updated);
-        StatusMessage = scope == SettingsScope.Global
-            ? "Saved global FFB settings."
-            : "Saved per-car FFB settings.";
+        StatusMessage = isAuto
+            ? "Applied automatically (Global)."
+            : scope == SettingsScope.Global
+                ? "Saved global FFB settings."
+                : "Saved per-car FFB settings.";
     }
 
     private void OnRefreshTick(object? sender, EventArgs e)

@@ -202,7 +202,7 @@
                 <DockPanel Margin="12">
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                         <TextBlock Text="Click-Through In-Game Overlays" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4" />
-                        <TextBlock Text="Overlays require Assetto Corsa EVO to run in Borderless or Windowed mode. Edit Layout mode is automatically blocked while driving Live."
+                        <TextBlock Text="Overlays require Assetto Corsa EVO to run in Borderless or Windowed mode. Press ESC anytime to exit Edit Layout mode."
                                    Foreground="#9AA4B2" TextWrapping="Wrap" Margin="0,0,0,8" />
                         <StackPanel Orientation="Horizontal">
                             <CheckBox Content="Hide overlays when game is not running"

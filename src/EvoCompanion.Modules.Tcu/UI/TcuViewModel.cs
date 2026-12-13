@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,8 +10,18 @@ namespace EvoCompanion.Modules.Tcu.UI;
 
 public sealed partial class TcuViewModel : ObservableObject
 {
+    private static readonly HashSet<string> AutoSaveProperties = new(StringComparer.Ordinal)
+    {
+        nameof(SelectedMode), nameof(OutputMode), nameof(HShifterMode), nameof(YieldResume),
+        nameof(PrndNeutral), nameof(ManualTimeoutSeconds), nameof(PaddleHoldToAutoSeconds),
+        nameof(ManualAntiStallEnabled), nameof(SuspendInPit), nameof(DriftMode),
+        nameof(GatesBoundInGame), nameof(PulseMs), nameof(UpshiftCurveCsv), nameof(DownshiftCurveCsv)
+    };
+
     private readonly IModuleUiContext _ctx;
     private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _autoSaveTimer;
+    private bool _isLoading;
 
     public TcuViewModel(IModuleUiContext ctx)
     {
@@ -20,6 +31,13 @@ public sealed partial class TcuViewModel : ObservableObject
         HShifterModes = Enum.GetValues<HShifterMode>();
         YieldResumeModes = Enum.GetValues<YieldResumeMode>();
         PrndNeutralBehaviors = Enum.GetValues<PrndNeutralBehavior>();
+
+        _autoSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _autoSaveTimer.Tick += (_, _) =>
+        {
+            _autoSaveTimer.Stop();
+            Save(SettingsScope.Global, isAuto: true);
+        };
 
         LoadFromSettings();
 
@@ -69,40 +87,67 @@ public sealed partial class TcuViewModel : ObservableObject
     partial void OnOutputModeChanged(TcuOutputMode value) => UpdateBindingConflictWarning();
     partial void OnGatesBoundInGameChanged(bool value) => UpdateBindingConflictWarning();
 
-    [RelayCommand]
-    private void SaveGlobal() => Save(SettingsScope.Global);
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (!_isLoading && e.PropertyName is not null && AutoSaveProperties.Contains(e.PropertyName))
+        {
+            _autoSaveTimer.Stop();
+            _autoSaveTimer.Start();
+        }
+    }
 
     [RelayCommand]
-    private void SaveForCurrentCar() => Save(SettingsScope.CurrentCar);
+    private void SaveGlobal() => Save(SettingsScope.Global, isAuto: false);
+
+    [RelayCommand]
+    private void SaveForCurrentCar() => Save(SettingsScope.CurrentCar, isAuto: false);
 
     private void LoadFromSettings()
     {
-        var s = _ctx.GetSettings<TcuSettings>(TcuModule.ModuleId);
-        SelectedMode = s.Mode;
-        OutputMode = s.OutputMode;
-        HShifterMode = s.HShifterMode;
-        YieldResume = s.YieldResume;
-        PrndNeutral = s.PrndNeutral;
-        ManualTimeoutSeconds = s.ManualTimeoutSeconds;
-        PaddleHoldToAutoSeconds = s.PaddleHoldToAutoSeconds;
-        ManualAntiStallEnabled = s.ManualAntiStallEnabled;
-        SuspendInPit = s.SuspendInPit;
-        DriftMode = s.DriftMode;
-        GatesBoundInGame = s.GatesBoundInGame;
-        PulseMs = s.PulseMs;
-        RefreshCurveStringsForMode(s.Mode);
-        UpdateBindingConflictWarning();
+        _isLoading = true;
+        try
+        {
+            var s = _ctx.GetSettings<TcuSettings>(TcuModule.ModuleId);
+            SelectedMode = s.Mode;
+            OutputMode = s.OutputMode;
+            HShifterMode = s.HShifterMode;
+            YieldResume = s.YieldResume;
+            PrndNeutral = s.PrndNeutral;
+            ManualTimeoutSeconds = s.ManualTimeoutSeconds;
+            PaddleHoldToAutoSeconds = s.PaddleHoldToAutoSeconds;
+            ManualAntiStallEnabled = s.ManualAntiStallEnabled;
+            SuspendInPit = s.SuspendInPit;
+            DriftMode = s.DriftMode;
+            GatesBoundInGame = s.GatesBoundInGame;
+            PulseMs = s.PulseMs;
+            RefreshCurveStringsForMode(s.Mode);
+            UpdateBindingConflictWarning();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
     private void RefreshCurveStringsForMode(TcuMode mode)
     {
-        var s = _ctx.GetSettings<TcuSettings>(TcuModule.ModuleId);
-        var p = s.GetProfile(mode);
-        UpshiftCurveCsv = string.Join(", ", p.UpshiftRpmRatio.Select(v => v.ToString("0.00", CultureInfo.InvariantCulture)));
-        DownshiftCurveCsv = string.Join(", ", p.DownshiftRpmRatio.Select(v => v.ToString("0.00", CultureInfo.InvariantCulture)));
+        var wasLoading = _isLoading;
+        _isLoading = true;
+        try
+        {
+            var s = _ctx.GetSettings<TcuSettings>(TcuModule.ModuleId);
+            var p = s.GetProfile(mode);
+            UpshiftCurveCsv = string.Join(", ", p.UpshiftRpmRatio.Select(v => v.ToString("0.00", CultureInfo.InvariantCulture)));
+            DownshiftCurveCsv = string.Join(", ", p.DownshiftRpmRatio.Select(v => v.ToString("0.00", CultureInfo.InvariantCulture)));
+        }
+        finally
+        {
+            _isLoading = wasLoading;
+        }
     }
 
-    private void Save(SettingsScope scope)
+    private void Save(SettingsScope scope, bool isAuto)
     {
         if (!TryParseCurve5(UpshiftCurveCsv, out var uArr) || !TryParseCurve5(DownshiftCurveCsv, out var dArr))
         {
@@ -144,7 +189,7 @@ public sealed partial class TcuViewModel : ObservableObject
         };
 
         _ctx.SaveSettings(TcuModule.ModuleId, updated, scope);
-        StatusMessage = $"Saved TCU settings ({scope}).";
+        StatusMessage = isAuto ? "Applied automatically (Global)." : $"Saved TCU settings ({scope}).";
     }
 
     private void UpdateBindingConflictWarning()

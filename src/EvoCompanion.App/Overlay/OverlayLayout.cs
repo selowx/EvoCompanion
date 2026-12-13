@@ -115,9 +115,10 @@ public static class OverlayLayout
         bool requestedEdit,
         GameStatus currentStatus,
         out bool activeEditMode,
-        out string? refusalReason)
+        out string? refusalReason,
+        bool allowWhileLive = true)
     {
-        if (requestedEdit && !ClickThroughHelper.CanEnterEditLayout(currentStatus))
+        if (requestedEdit && !allowWhileLive && !ClickThroughHelper.CanEnterEditLayout(currentStatus))
         {
             activeEditMode = false;
             refusalReason = "Overlay Edit Layout mode is blocked while the game is Live. Pause or return to menus first.";
