@@ -65,9 +65,19 @@ public static class AcEvoFrameMapper
         }
 
         WheelQuad<float> slip;
-        fixed (float* pSlip = physics.WheelSlip)
+        if (options.UseSlipRatio)
         {
-            slip = new WheelQuad<float>(pSlip[0], pSlip[1], pSlip[2], pSlip[3]);
+            fixed (float* pSlip = physics.SlipRatio)
+            {
+                slip = new WheelQuad<float>(pSlip[0], pSlip[1], pSlip[2], pSlip[3]);
+            }
+        }
+        else
+        {
+            fixed (float* pSlip = physics.WheelSlip)
+            {
+                slip = new WheelQuad<float>(pSlip[0], pSlip[1], pSlip[2], pSlip[3]);
+            }
         }
 
         var steerRaw = physics.SteerAngle * options.SteerSign;
