@@ -28,6 +28,7 @@
                     <RowDefinition Height="30" />
                     <RowDefinition Height="30" />
                     <RowDefinition Height="30" />
+                    <RowDefinition Height="30" />
                 </Grid.RowDefinitions>
 
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Driving Mode:" VerticalAlignment="Center"
@@ -79,8 +80,22 @@
                            ToolTip="How long each virtual Shift Up / Shift Down key press is held in milliseconds. Increase slightly (e.g. 50-60 ms) if AC EVO ever misses a shift." />
                 <TextBox Grid.Row="9" Grid.Column="1" Text="{Binding PulseMs}" Margin="0,2"
                          ToolTip="Duration of each virtual shift key pulse in milliseconds (default 40 ms)." />
+
+                <TextBlock Grid.Row="10" Grid.Column="0" Text="Adaptive Relax Time (s):" VerticalAlignment="Center"
+                           ToolTip="Seconds of calm cruising before Adaptive Mode steps back down toward your base driving mode (default 15 s)." />
+                <TextBox Grid.Row="10" Grid.Column="1" Text="{Binding AdaptiveRelaxSeconds}" Margin="0,2"
+                         ToolTip="Calm cruising duration before Adaptive Mode relaxes back down (default 15 s)." />
             </Grid>
 
+            <CheckBox Content="Sync TCU mode with AC EVO in-game Drive Mode (e.g. RS1/RS2, Sport, Corsa)"
+                      IsChecked="{Binding SyncWithGameDriveMode}" Margin="0,3"
+                      ToolTip="Automatically switches TCU between Comfort, Sport, and Track whenever you change the car's actual driving mode inside AC EVO." />
+            <CheckBox Content="Adaptive Mode (auto-boost Comfort → Sport → Track when driving hard)"
+                      IsChecked="{Binding AdaptiveModeEnabled}" Margin="0,3"
+                      ToolTip="Real-world ZF8-style adaptive TCU: automatically bumps up shift aggressiveness during hard acceleration, cornering, or braking, and relaxes smoothly when cruising." />
+            <CheckBox Content="Pull Left + Right paddles together to cycle driving mode"
+                      IsChecked="{Binding BothPaddlesCycleMode}" Margin="0,3"
+                      ToolTip="Pull both shift paddles simultaneously while driving to cycle Comfort → Sport → Track without needing an extra wheel button." />
             <CheckBox Content="Anti-stall auto-downshift when stopping in Manual mode"
                       IsChecked="{Binding ManualAntiStallEnabled}" Margin="0,3"
                       ToolTip="Automatically steps down to 1st gear if you slow to a stop while in a high Manual gear so the engine does not stall." />

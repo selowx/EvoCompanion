@@ -282,4 +282,85 @@ public sealed class OverrideStateMachineTests
         Assert.Equal("T3", UI.TcuViewModel.FormatGearBadge(MakeDiag(TcuState.Auto, TcuMode.Track, 3)));
         Assert.Equal("M3", UI.TcuViewModel.FormatGearBadge(MakeDiag(TcuState.ManualTemp, TcuMode.Sport, 3)));
     }
+
+    [Fact]
+    public void GameDriveModeMapper_MapsAcEvoModeNamesAndIndices()
+    {
+        Assert.True(GameDriveModeMapper.TryMap("RS2", 0, 1, out var rs2));
+        Assert.Equal(TcuMode.Track, rs2);
+
+        Assert.True(GameDriveModeMapper.TryMap("RS1", 0, 1, out var rs1));
+        Assert.Equal(TcuMode.Sport, rs1);
+
+        Assert.True(GameDriveModeMapper.TryMap("Comfort", 0, 2, out var comf));
+        Assert.Equal(TcuMode.Comfort, comf);
+
+        Assert.True(GameDriveModeMapper.TryMap("Corsa", 2, 2, out var corsa));
+        Assert.Equal(TcuMode.Track, corsa);
+
+        Assert.True(GameDriveModeMapper.TryMap("Strada", 0, 2, out var strada));
+        Assert.Equal(TcuMode.Comfort, strada);
+    }
+
+    [Fact]
+    public void AdaptiveModeController_BoostsOnSpiritedDrivingAndRelaxesWhenCalm()
+    {
+        var adaptive = new AdaptiveModeController();
+        var settings = new TcuSettings { AdaptiveModeEnabled = true, AdaptiveRelaxSeconds = 5.0 };
+
+        var hardFrame = TelemetryFrame.Empty with
+        {
+            Status = GameStatus.Live,
+            IsFresh = true,
+            SpeedKmh = 110f,
+            Throttle = 0.95f,
+            LatG = 0.65f
+        };
+
+        // 1.5 s of hard driving from Comfort -> boosts to Sport
+        var eff = TcuMode.Comfort;
+        for (var i = 0; i < 15; i++)
+        {
+            eff = adaptive.Evaluate(TcuMode.Comfort, in hardFrame, settings, 0.1);
+        }
+
+        Assert.Equal(TcuMode.Sport, eff);
+        Assert.True(adaptive.IsBoosted);
+
+        // 6 s of calm cruising -> relaxes back to Comfort
+        var calmFrame = hardFrame with { Throttle = 0.25f, LatG = 0.05f, LongG = 0.0f };
+        for (var i = 0; i < 60; i++)
+        {
+            eff = adaptive.Evaluate(TcuMode.Comfort, in calmFrame, settings, 0.1);
+        }
+
+        Assert.Equal(TcuMode.Comfort, eff);
+        Assert.False(adaptive.IsBoosted);
+    }
+
+    [Fact]
+    public void BothPaddlesCombo_CyclesModeAndRollsBackAccidentalManualTemp()
+    {
+        var sm = new OverrideStateMachine();
+        var state = new DictInputState();
+        var settings = new TcuSettings { BothPaddlesCycleMode = true };
+        var sel = TcuSelector.D;
+        var mode = TcuMode.Comfort;
+        var sig = default(ConditionedSignals);
+
+        sm.Update(1.0, LiveFrame(3), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+
+        // First paddle arrives 50 ms before second paddle
+        state.Held.Add("tcu.paddle_left");
+        state.Held.Add("tcu.paddle_down");
+        sm.Update(2.00, LiveFrame(3), in sig, [new LogicalInputEvent("tcu.paddle_down", LogicalInputEventType.Pressed, 1f, 2.00)], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.ManualTemp, sm.State);
+
+        // Second paddle arrives 50 ms later -> cycles Comfort -> Sport AND restores Auto!
+        state.Held.Add("tcu.paddle_up");
+        sm.Update(2.05, LiveFrame(3), in sig, [new LogicalInputEvent("tcu.paddle_up", LogicalInputEventType.Pressed, 1f, 2.05)], state, settings, false, ref sel, ref mode, out var modeChanged, out _, out _);
+        Assert.True(modeChanged);
+        Assert.Equal(TcuMode.Sport, mode);
+        Assert.Equal(TcuState.Auto, sm.State);
+    }
 }

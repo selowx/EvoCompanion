@@ -17,16 +17,20 @@ public sealed class TcuModule : IModule
     private readonly DrivingHolds _holds = new();
     private readonly KickdownDetector _kickdown = new();
     private readonly OverrideStateMachine _overrideSm = new();
+    private readonly AdaptiveModeController _adaptive = new();
     private readonly ShiftPlanner _planner = new();
     private readonly ShiftExecutor _executor = new();
 
     private IModuleContext? _ctx;
     private TcuSettings _settings = new();
     private TcuMode _activeMode = TcuMode.Comfort;
+    private TcuMode _effectiveMode = TcuMode.Comfort;
     private TcuSelector _selector = TcuSelector.D;
     private ShiftCurves _curves = new(TcuModeProfile.CreateComfort().UpshiftRpmRatio, TcuModeProfile.CreateComfort().DownshiftRpmRatio);
     private ShiftDecision _lastDecision = ShiftDecision.None();
     private double _lastReverseWarnTime = -10.0;
+    private string? _lastGameModeName;
+    private int? _lastGameModeIndex;
 
     public ModuleDescriptor Descriptor { get; } = new(
         ModuleId,
@@ -73,8 +77,11 @@ public sealed class TcuModule : IModule
         _holds.Reset();
         _kickdown.Reset();
         _overrideSm.Reset();
+        _adaptive.Reset();
         _planner.ResetDwells();
         _executor.Reset();
+        _lastGameModeName = null;
+        _lastGameModeIndex = null;
 
         ReloadSettings();
         _learner.SetSessionMaxGear(session.MaxGear);
@@ -122,6 +129,48 @@ public sealed class TcuModule : IModule
 
         if (modeChanged)
         {
+            _adaptive.Reset();
+            _effectiveMode = _activeMode;
+            RebuildCurves();
+        }
+
+        // Sync automatically with AC EVO's in-game car drive mode when the car's mode changes
+        if (_settings.SyncWithGameDriveMode &&
+            frame.Status == GameStatus.Live &&
+            frame.IsFresh &&
+            (frame.PerformanceModeName is not null || frame.PerformanceModeIndex.HasValue))
+        {
+            var gameModeChanged =
+                !string.Equals(frame.PerformanceModeName, _lastGameModeName, StringComparison.Ordinal) ||
+                frame.PerformanceModeIndex != _lastGameModeIndex;
+
+            if (gameModeChanged)
+            {
+                _lastGameModeName = frame.PerformanceModeName;
+                _lastGameModeIndex = frame.PerformanceModeIndex;
+
+                if (GameDriveModeMapper.TryMap(frame.PerformanceModeName, frame.PerformanceModeIndex, frame.PerformanceModeMax, out var syncedMode) &&
+                    syncedMode != _activeMode)
+                {
+                    _activeMode = syncedMode;
+                    _selector = syncedMode switch
+                    {
+                        TcuMode.Sport => TcuSelector.S,
+                        TcuMode.Track => TcuSelector.T,
+                        _ => TcuSelector.D
+                    };
+                    _adaptive.Reset();
+                    _effectiveMode = _activeMode;
+                    RebuildCurves();
+                }
+            }
+        }
+
+        // Adaptive Mode: temporarily step up Comfort -> Sport -> Track under spirited driving
+        var nextEffective = _adaptive.Evaluate(_activeMode, in frame, _settings, tick.Dt);
+        if (nextEffective != _effectiveMode)
+        {
+            _effectiveMode = nextEffective;
             RebuildCurves();
         }
 
@@ -146,7 +195,7 @@ public sealed class TcuModule : IModule
             PersistLearnedRatios();
         }
 
-        var profile = _settings.GetProfile(_activeMode);
+        var profile = _settings.GetProfile(_effectiveMode);
         var holdFlags = _holds.Update(in frame, in signals, profile, slipActive, driftHold, tick.Time, tick.Dt);
 
         if (isAuto)
@@ -256,6 +305,8 @@ public sealed class TcuModule : IModule
 
         _settings = _ctx.Settings.Get<TcuSettings>(ModuleId);
         _activeMode = _settings.Mode;
+        _effectiveMode = _activeMode;
+        _adaptive.Reset();
         _selector = _activeMode switch
         {
             TcuMode.Sport => TcuSelector.S,
@@ -268,7 +319,7 @@ public sealed class TcuModule : IModule
 
     private void RebuildCurves()
     {
-        var profile = _settings.GetProfile(_activeMode);
+        var profile = _settings.GetProfile(_effectiveMode);
         _curves = new ShiftCurves(profile.UpshiftRpmRatio, profile.DownshiftRpmRatio, _ctx?.Logger);
     }
 
@@ -297,7 +348,7 @@ public sealed class TcuModule : IModule
     {
         _ctx?.Diagnostics.Publish(new TcuDiagnostics(
             State: state,
-            Mode: _activeMode,
+            Mode: _effectiveMode,
             Selector: _selector,
             Gear: frame.Gear,
             ExpectedGear: _executor.IsPending ? _executor.ExpectedGear : frame.Gear,

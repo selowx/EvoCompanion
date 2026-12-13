@@ -53,7 +53,8 @@ public static class AcEvoFrameMapper
         double timestamp,
         bool isFresh,
         float fallbackStaticMaxRpm,
-        AcEvoAdapterOptions options)
+        AcEvoAdapterOptions options,
+        string? cachedPerformanceModeName = null)
     {
         var accG = options.AccGMap;
         float latG, longG, vertG;
@@ -120,6 +121,22 @@ public static class AcEvoFrameMapper
 
         var inPit = graphics.IsInPitBox != 0 || graphics.IsInPitLane != 0 || graphics.CarLocation == 1;
         var maxRpm = ResolveMaxRpm(in physics, in graphics, fallbackStaticMaxRpm);
+        var perfName = cachedPerformanceModeName;
+        if (perfName is null)
+        {
+            fixed (byte* pMode = graphics.PerformanceModeName)
+            {
+                var rawMode = AcEvoConstants.ReadFixedAscii(pMode, 33);
+                perfName = string.IsNullOrEmpty(rawMode) ? null : rawMode;
+            }
+        }
+
+        int? perfMax = graphics.ElectronicsMaxLimit.ActivePerformanceMode > 0
+            ? graphics.ElectronicsMaxLimit.ActivePerformanceMode
+            : null;
+        int? perfIdx = perfName is not null || perfMax.HasValue
+            ? graphics.Electronics.ActivePerformanceMode
+            : null;
 
         return new TelemetryFrame
         {
@@ -144,7 +161,10 @@ public static class AcEvoFrameMapper
             TcActive = physics.TcInAction != 0 || graphics.TcActive != 0,
             InPit = inPit,
             FinalFf = physics.FinalFF * options.FfbScale,
-            Indicators = indicators
+            Indicators = indicators,
+            PerformanceModeName = perfName,
+            PerformanceModeIndex = perfIdx,
+            PerformanceModeMax = perfMax
         };
     }
 

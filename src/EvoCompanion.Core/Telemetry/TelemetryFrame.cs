@@ -26,4 +26,7 @@ public sealed record TelemetryFrame
     public bool InPit { get; init; }
     public float FinalFf { get; init; }
     public IndicatorState? Indicators { get; init; }
+    public string? PerformanceModeName { get; init; }
+    public int? PerformanceModeIndex { get; init; }
+    public int? PerformanceModeMax { get; init; }
 }

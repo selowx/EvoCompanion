@@ -19,6 +19,9 @@ public sealed class OverrideStateMachine
     private double _allGatesReleasedSince = double.PositiveInfinity;
     private double _paddleUpHeldSince = double.PositiveInfinity;
     private bool _paddleHoldConsumed;
+    private double _lastSinglePaddleTime = double.NegativeInfinity;
+    private TcuState _stateBeforeSinglePaddle = TcuState.Auto;
+    private bool _bothPaddlesConsumed;
     private int _lastObservedGear = int.MinValue;
 
     public TcuState State => _state;
@@ -66,6 +69,7 @@ public sealed class OverrideStateMachine
 
         var paddlePressed = false;
         var paddleUpPressed = false;
+        var paddleDownPressed = false;
         var manualTogglePressed = false;
         var modeCyclePressed = false;
 
@@ -85,6 +89,7 @@ public sealed class OverrideStateMachine
             else if (string.Equals(ev.Id, "tcu.paddle_down", StringComparison.Ordinal))
             {
                 paddlePressed = true;
+                paddleDownPressed = true;
             }
             else if (string.Equals(ev.Id, "tcu.manual_toggle", StringComparison.Ordinal))
             {
@@ -94,6 +99,37 @@ public sealed class OverrideStateMachine
             {
                 modeCyclePressed = true;
             }
+        }
+
+        // Optional Both-Paddles Combo (Left + Right pulled together) -> cycles Comfort -> Sport -> Track
+        var bothHeld = inputState.IsHeld("tcu.paddle_up") && inputState.IsHeld("tcu.paddle_down");
+        var bothPressedSameTick = paddleUpPressed && paddleDownPressed;
+        var bothTriggered = settings.BothPaddlesCycleMode && (bothHeld || bothPressedSameTick);
+        if (bothTriggered)
+        {
+            if (!_bothPaddlesConsumed)
+            {
+                _bothPaddlesConsumed = true;
+                modeCyclePressed = true;
+                paddlePressed = false;
+                paddleUpPressed = false;
+                paddleDownPressed = false;
+                _paddleHoldConsumed = true;
+
+                // Roll back accidental ManualTemp if the first finger landed <= 0.25 s before the second
+                if (_state == TcuState.ManualTemp && time - _lastSinglePaddleTime <= 0.25)
+                {
+                    _state = _stateBeforeSinglePaddle;
+                    if (_state == TcuState.Auto)
+                    {
+                        _manualUntil = double.NegativeInfinity;
+                    }
+                }
+            }
+        }
+        else if (!inputState.IsHeld("tcu.paddle_up") && !inputState.IsHeld("tcu.paddle_down"))
+        {
+            _bothPaddlesConsumed = false;
         }
 
         if (modeCyclePressed)
@@ -200,10 +236,13 @@ public sealed class OverrideStateMachine
             _manualUntil = double.NegativeInfinity;
         }
 
-        // Paddle override (ignore paddle_up used to shift Neutral/Reverse -> 1st)
+        // Paddle override (ignore paddle_up used to shift Neutral/Reverse -> 1st, or both-paddles combo)
         var isDriveSelectFromNeutral = engagedFirstFromNeutralOrReverse && paddleUpPressed;
-        if (paddlePressed && !isDriveSelectFromNeutral)
+        if (paddlePressed && !isDriveSelectFromNeutral && !_bothPaddlesConsumed)
         {
+            _stateBeforeSinglePaddle = _state;
+            _lastSinglePaddleTime = time;
+
             if (_state == TcuState.Auto)
             {
                 _state = TcuState.ManualTemp;
@@ -274,6 +313,9 @@ public sealed class OverrideStateMachine
         _allGatesReleasedSince = double.PositiveInfinity;
         _paddleUpHeldSince = double.PositiveInfinity;
         _paddleHoldConsumed = false;
+        _lastSinglePaddleTime = double.NegativeInfinity;
+        _stateBeforeSinglePaddle = TcuState.Auto;
+        _bothPaddlesConsumed = false;
         _lastObservedGear = int.MinValue;
     }
 

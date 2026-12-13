@@ -25,6 +25,7 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
     private AcEvoStatic _lastStatic;
     private SessionInfo? _lastSession;
     private string _lastCarTrackKey = string.Empty;
+    private string _cachedPerformanceModeName = string.Empty;
 
     public AcEvoTelemetrySource(
         AcEvoAdapterOptions options,
@@ -129,6 +130,7 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
                         {
                             _reader.TryReadGraphics(out _lastGraphics);
                             _reader.TryReadStatic(out _lastStatic);
+                            _cachedPerformanceModeName = ReadPerformanceModeName(in _lastGraphics);
                             lastGraphicsRead = now;
                             CheckSessionChange(in latestPhysics, hub);
                         }
@@ -159,6 +161,7 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
                     if (_reader.TryReadGraphics(out var gfx))
                     {
                         _lastGraphics = gfx;
+                        _cachedPerformanceModeName = ReadPerformanceModeName(in _lastGraphics);
                         CheckSessionChange(in latestPhysics, hub);
                     }
                 }
@@ -173,7 +176,8 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
                         now,
                         isFresh,
                         fallbackMax,
-                        _options);
+                        _options,
+                        _cachedPerformanceModeName);
                     hub.Publish(frame);
                 }
 
@@ -212,6 +216,14 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
             _lastSession = session;
             hub.PublishSession(session);
             SessionChanged?.Invoke(session);
+        }
+    }
+
+    private static unsafe string ReadPerformanceModeName(in AcEvoGraphics gfx)
+    {
+        fixed (byte* pMode = gfx.PerformanceModeName)
+        {
+            return AcEvoConstants.ReadFixedAscii(pMode, 33);
         }
     }
 

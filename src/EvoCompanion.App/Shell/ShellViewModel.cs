@@ -93,6 +93,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _ffbText = "0.000";
     [ObservableProperty] private string _flagsText = "ABS=False TC=False Pit=False Fresh=False";
     [ObservableProperty] private string _indicatorsText = "n/a";
+    [ObservableProperty] private string _driveModeText = "n/a";
 
     // Log page
     [ObservableProperty] private string _logText = string.Empty;
@@ -211,6 +212,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         FfbText = $"{frame.FinalFf:F3}";
         FlagsText = $"ABS={frame.AbsActive} TC={frame.TcActive} Pit={frame.InPit} Fresh={frame.IsFresh}";
         IndicatorsText = frame.Indicators?.ToString() ?? "Not exposed";
+        DriveModeText = !string.IsNullOrWhiteSpace(frame.PerformanceModeName)
+            ? $"{frame.PerformanceModeName} (idx {frame.PerformanceModeIndex}/{frame.PerformanceModeMax})"
+            : "n/a";
 
         _notifBuffer.Clear();
         if (_app.DiagnosticsHub.DrainNotifications(_notifBuffer) > 0)

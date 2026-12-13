@@ -114,6 +114,7 @@
                     <TextBlock Text="{Binding FfbText, StringFormat='FinalFF: {0}'}" FontSize="15" Margin="0,2" />
                     <TextBlock Text="{Binding FlagsText, StringFormat='Flags: {0}'}" FontSize="15" Margin="0,2" />
                     <TextBlock Text="{Binding IndicatorsText, StringFormat='Indicators: {0}'}" FontSize="15" Margin="0,2" />
+                    <TextBlock Text="{Binding DriveModeText, StringFormat='Car Drive Mode: {0}'}" FontSize="15" Margin="0,2" />
                 </StackPanel>
             </TabItem>
 

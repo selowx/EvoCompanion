@@ -23,8 +23,10 @@ public sealed partial class TcuViewModel : ObservableObject
     {
         nameof(SelectedMode), nameof(OutputMode), nameof(HShifterMode), nameof(YieldResume),
         nameof(PrndNeutral), nameof(ManualTimeoutSeconds), nameof(PaddleHoldToAutoSeconds),
-        nameof(ManualAntiStallEnabled), nameof(SuspendInPit), nameof(DriftMode),
-        nameof(GatesBoundInGame), nameof(PulseMs), nameof(UpshiftCurveCsv), nameof(DownshiftCurveCsv)
+        nameof(ManualAntiStallEnabled), nameof(SyncWithGameDriveMode), nameof(AdaptiveModeEnabled),
+        nameof(AdaptiveRelaxSeconds), nameof(BothPaddlesCycleMode), nameof(SuspendInPit),
+        nameof(DriftMode), nameof(GatesBoundInGame), nameof(PulseMs),
+        nameof(UpshiftCurveCsv), nameof(DownshiftCurveCsv)
     };
 
     private readonly IModuleUiContext _ctx;
@@ -72,6 +74,10 @@ public sealed partial class TcuViewModel : ObservableObject
     [ObservableProperty] private double _manualTimeoutSeconds = 8.0;
     [ObservableProperty] private double _paddleHoldToAutoSeconds = 1.5;
     [ObservableProperty] private bool _manualAntiStallEnabled = true;
+    [ObservableProperty] private bool _syncWithGameDriveMode = true;
+    [ObservableProperty] private bool _adaptiveModeEnabled;
+    [ObservableProperty] private double _adaptiveRelaxSeconds = 15.0;
+    [ObservableProperty] private bool _bothPaddlesCycleMode = true;
     [ObservableProperty] private bool _suspendInPit = true;
     [ObservableProperty] private bool _driftMode;
     [ObservableProperty] private bool _gatesBoundInGame;
@@ -128,6 +134,10 @@ public sealed partial class TcuViewModel : ObservableObject
             ManualTimeoutSeconds = s.ManualTimeoutSeconds;
             PaddleHoldToAutoSeconds = s.PaddleHoldToAutoSeconds;
             ManualAntiStallEnabled = s.ManualAntiStallEnabled;
+            SyncWithGameDriveMode = s.SyncWithGameDriveMode;
+            AdaptiveModeEnabled = s.AdaptiveModeEnabled;
+            AdaptiveRelaxSeconds = s.AdaptiveRelaxSeconds;
+            BothPaddlesCycleMode = s.BothPaddlesCycleMode;
             SuspendInPit = s.SuspendInPit;
             DriftMode = s.DriftMode;
             GatesBoundInGame = s.GatesBoundInGame;
@@ -190,6 +200,10 @@ public sealed partial class TcuViewModel : ObservableObject
             ManualTimeoutSeconds = Math.Clamp(ManualTimeoutSeconds, 1.0, 60.0),
             PaddleHoldToAutoSeconds = Math.Clamp(PaddleHoldToAutoSeconds, 0.0, 10.0),
             ManualAntiStallEnabled = ManualAntiStallEnabled,
+            SyncWithGameDriveMode = SyncWithGameDriveMode,
+            AdaptiveModeEnabled = AdaptiveModeEnabled,
+            AdaptiveRelaxSeconds = Math.Clamp(AdaptiveRelaxSeconds, 3.0, 120.0),
+            BothPaddlesCycleMode = BothPaddlesCycleMode,
             SuspendInPit = SuspendInPit,
             DriftMode = DriftMode,
             GatesBoundInGame = GatesBoundInGame,
