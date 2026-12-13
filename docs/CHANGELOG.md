@@ -23,3 +23,4 @@
 - Live-Test Polish 2: Set ShutdownMode.OnMainWindowClose (fixes lingering overlays and single-instance mutex on close) and upgraded overlay snapping to snap Left, Right, Top, Bottom, Center, and screen center crosshair (194/194 tests passed).
 - Live-Test Polish 3: Added red KILL SWITCH badge/border indicator on active overlays when kill switch is engaged, and coalesced consecutive 333 Hz impact samples into distinct ImpactCount events (194/194 tests passed).
 - Live-Test Polish 4: Allowed Overlay Edit Layout while in-game Live with global ESC hotkey to exit edit mode, and added automatic debounced settings apply-on-edit across TCU, Blinker, and FFB settings panels (194/194 tests passed).
+- Live-Test Polish 5: Shifting from Neutral/Reverse into 1st immediately returns TCU from ManualTemp to Auto (and keeps TCU yielded while parked in N/R) so standing starts after Neutral never trap the driver in accidental Manual mode (195/195 tests passed).

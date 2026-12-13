@@ -65,6 +65,7 @@ public sealed class OverrideStateMachine
         }
 
         var paddlePressed = false;
+        var paddleUpPressed = false;
         var manualTogglePressed = false;
         var modeCyclePressed = false;
 
@@ -76,8 +77,12 @@ public sealed class OverrideStateMachine
                 continue;
             }
 
-            if (string.Equals(ev.Id, "tcu.paddle_up", StringComparison.Ordinal) ||
-                string.Equals(ev.Id, "tcu.paddle_down", StringComparison.Ordinal))
+            if (string.Equals(ev.Id, "tcu.paddle_up", StringComparison.Ordinal))
+            {
+                paddlePressed = true;
+                paddleUpPressed = true;
+            }
+            else if (string.Equals(ev.Id, "tcu.paddle_down", StringComparison.Ordinal))
             {
                 paddlePressed = true;
             }
@@ -182,8 +187,22 @@ public sealed class OverrideStateMachine
             }
         }
 
-        // Paddle override
-        if (paddlePressed)
+        var engagedFirstFromNeutralOrReverse =
+            _lastObservedGear != int.MinValue &&
+            _lastObservedGear <= 0 &&
+            frame.Gear == 1;
+
+        // Shifting from Neutral/Reverse into 1st (D) returns ManualTemp immediately to Auto
+        // instead of trapping the driver in accidental Manual mode on standing starts.
+        if (engagedFirstFromNeutralOrReverse && _state == TcuState.ManualTemp)
+        {
+            _state = TcuState.Auto;
+            _manualUntil = double.NegativeInfinity;
+        }
+
+        // Paddle override (ignore paddle_up used to shift Neutral/Reverse -> 1st)
+        var isDriveSelectFromNeutral = engagedFirstFromNeutralOrReverse && paddleUpPressed;
+        if (paddlePressed && !isDriveSelectFromNeutral)
         {
             if (_state == TcuState.Auto)
             {
@@ -221,17 +240,21 @@ public sealed class OverrideStateMachine
         }
 
         // Unexpected telemetry gear change (unbound paddles / keyboard)
+        // Do not enter ManualTemp when simply shifting N/R -> 1st to drive off.
         if (_state == TcuState.Auto &&
             _lastObservedGear != int.MinValue &&
             frame.Gear != _lastObservedGear &&
+            !engagedFirstFromNeutralOrReverse &&
             !executorPendingOrRecent)
         {
             _state = TcuState.ManualTemp;
             _manualUntil = time + settings.ManualTimeoutSeconds;
         }
 
-        // ManualTemp expiry -> back to Auto only when not cornering and not braking
+        // ManualTemp expiry -> back to Auto only when in a forward gear and not cornering/braking
+        // (keeps TCU yielded while parked in Neutral or backing up in Reverse)
         if (_state == TcuState.ManualTemp &&
+            frame.Gear >= 1 &&
             time >= _manualUntil &&
             !signals.Cornering &&
             !signals.Braking)

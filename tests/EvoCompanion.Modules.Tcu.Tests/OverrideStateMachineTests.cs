@@ -230,4 +230,39 @@ public sealed class OverrideStateMachineTests
         Assert.Equal(ShiftDecisionKind.Up, decision.Kind);
         Assert.Equal(ShiftDecisionReason.LimiterGuard, decision.Reason);
     }
+
+    [Fact]
+    public void NeutralAndReverseAtStop_YieldsWhileInNOrR_AndReturnsToAutoImmediatelyOnShiftToFirst()
+    {
+        var sm = new OverrideStateMachine();
+        var state = new DictInputState();
+        var settings = new TcuSettings { ManualTimeoutSeconds = 8.0 };
+        var sel = TcuSelector.S;
+        var mode = TcuMode.Sport;
+        var sig = default(ConditionedSignals);
+
+        // Stopped in 1st (Auto)
+        sm.Update(1.0, LiveFrame(1), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.Auto, sm.State);
+
+        // Driver shifts 1 -> N with Left Paddle -> yields in ManualTemp (does not fight Neutral)
+        sm.Update(2.0, LiveFrame(0), in sig, [new LogicalInputEvent("tcu.paddle_down", LogicalInputEventType.Pressed, 1f, 2.0)], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.ManualTemp, sm.State);
+
+        // Sitting in Neutral for 20 seconds (> 8 s timeout) -> stays yielded, never auto-shifts out of Neutral
+        sm.Update(22.0, LiveFrame(0), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.ManualTemp, sm.State);
+
+        // Driver shifts N -> 1 with Right Paddle (same tick or next tick) -> immediately returns to Auto!
+        sm.Update(23.0, LiveFrame(1), in sig, [new LogicalInputEvent("tcu.paddle_up", LogicalInputEventType.Pressed, 1f, 23.0)], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.Auto, sm.State);
+
+        // Also verify when paddle_up arrives 1 tick BEFORE telemetry updates 0 -> 1
+        sm.Update(25.0, LiveFrame(0), in sig, [new LogicalInputEvent("tcu.paddle_down", LogicalInputEventType.Pressed, 1f, 25.0)], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.ManualTemp, sm.State);
+
+        sm.Update(26.0, LiveFrame(0), in sig, [new LogicalInputEvent("tcu.paddle_up", LogicalInputEventType.Pressed, 1f, 26.0)], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        sm.Update(26.02, LiveFrame(1), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.Auto, sm.State);
+    }
 }
