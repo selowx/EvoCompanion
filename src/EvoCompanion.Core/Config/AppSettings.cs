@@ -13,7 +13,7 @@ public sealed record AppSettings
     public TelemetrySourceKind TelemetrySource { get; init; } = TelemetrySourceKind.AcEvo;
     public string MockScenario { get; init; } = "lap";
     public string ReplayPath { get; init; } = string.Empty;
-    public string[] GameExeNames { get; init; } = ["AssettoCorsaEVO"]; // VERIFY: confirm exact process name in M6
+    public string[] GameExeNames { get; init; } = ["AssettoCorsaEVO"]; // Verified live in docs/acevo/FIELD_VERIFICATION.md
     public Dictionary<string, bool> EnabledModules { get; init; } = new(StringComparer.Ordinal);
     public Dictionary<string, OverlayWidgetLayout> OverlayLayout { get; init; } = new(StringComparer.Ordinal);
     public JsonObject Modules { get; init; } = new();

@@ -23,7 +23,7 @@ public static class AcEvoConstants
 
     public const int ExpectedPhysicsSize = 800;
     public const int ExpectedStaticSize = 208;
-    // VERIFY: confirm exact SPageFileGraphicEvo buffer size against live AC EVO build with Probe
+    // Verified live against AC EVO (8192 B shared memory mapping >= 4900 B struct size)
     public const int ExpectedGraphicsSize = 4900;
 
     public static unsafe string ReadFixedAscii(byte* ptr, int maxLength)

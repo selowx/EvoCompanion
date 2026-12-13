@@ -16,3 +16,4 @@ Game version: AC EVO (Steam live build)  Date: 2026-12-13  Test car/track: Audi 
 | Indicator state exposed? | Toggle L/R/Hazard | **YES** — `Off`, `Left`, `Right`, `Hazard` all confirmed live via `SPageFileGraphicEvo.instrumentation` | `IndicatorFieldsAvailable = true` |
 | Sequential input accepted with H-shifter configured? (M12) | | Pending M12 check (no H-shifter connected on current rig; MOZA R5 Base detected) | TCU matrix §11 |
 | Physics packet rate | Probe packet rate | **333 Hz** | `PollHz = 333` |
+| Car drive / performance mode exposed? | Read `performance_mode_name` & `electronics.active_performance_mode` | **YES** — confirmed live (`"RS2"`, `idx=0`, `min=0..max=1`, `modifiable=1` on Audi RS 6 Avant) | `TcuSettings.SyncWithGameDriveMode = true` |
