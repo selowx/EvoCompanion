@@ -8,3 +8,4 @@
 - M4: Implemented JsonConfigStore, AppSettings, BindingsFile, CarProfile, ProfileManager, SettingsLayering, LayeredSettingsView, and CarIdNormalizer (73/73 tests passed).
 - M5: Implemented MockDrivetrain, MockGameLoopbackEmitter, scenarios, ScenarioBuilder, JSONL recorder/replay, and DevHost CLI (80/80 tests passed).
 - M6: Implemented read-only AC EVO shared memory adapter (Interop structs from wrapper.hpp, GameProcessWatcher, SharedMemoryReader, AcEvoFrameMapper, AcEvoTelemetrySource) and Probe tool (96/96 tests passed).
+- M7: Implemented passive Windows input listeners (HiddenWindow, DeviceCatalog excluding vJoy, DirectInputListener, LowLevelKeyboardHook ignoring LLKHF_INJECTED) and Probe --inputs mode (102/102 tests passed).

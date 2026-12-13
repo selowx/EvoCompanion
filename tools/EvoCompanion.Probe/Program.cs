@@ -10,11 +10,16 @@ internal static class Program
     public static async Task<int> Main(string[] args)
     {
         string? recordPath = null;
+        var inputsMode = false;
         for (var i = 0; i < args.Length; i++)
         {
             if (args[i] == "--record" && i + 1 < args.Length)
             {
                 recordPath = args[++i];
+            }
+            else if (args[i] == "--inputs")
+            {
+                inputsMode = true;
             }
         }
 
@@ -24,6 +29,11 @@ internal static class Program
             e.Cancel = true;
             cts.Cancel();
         };
+
+        if (inputsMode)
+        {
+            return InputMode.Run(cts.Token);
+        }
 
         var options = new AcEvoAdapterOptions();
         var hub = new TelemetryHub();
