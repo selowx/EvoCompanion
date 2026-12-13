@@ -12,6 +12,7 @@ public sealed class OverlayManager : IDisposable
     private readonly Dictionary<string, OverlayWindow> _windows = new(StringComparer.Ordinal);
     private OverlayGridWindow? _gridWindow;
     private bool _editLayout;
+    private bool _killSwitchEngaged;
     private bool _snapToGrid = true;
     private bool _disposed;
 
@@ -111,12 +112,14 @@ public sealed class OverlayManager : IDisposable
         SyncWindows(_app.TelemetryHub.Latest.Status);
     }
 
-    public void Refresh(GameStatus currentStatus)
+    public void Refresh(GameStatus currentStatus, bool killSwitchEngaged = false)
     {
         if (_disposed)
         {
             return;
         }
+
+        _killSwitchEngaged = killSwitchEngaged;
 
         // Enforce S7 safety: automatically exit edit mode if the game becomes Live
         if (_editLayout && !ClickThroughHelper.CanEnterEditLayout(currentStatus))
@@ -205,6 +208,7 @@ public sealed class OverlayManager : IDisposable
             }
 
             window.SetEditLayout(_editLayout, _snapToGrid);
+            window.SetKillSwitchEngaged(_killSwitchEngaged);
 
             if (shouldShow)
             {

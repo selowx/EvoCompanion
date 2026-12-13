@@ -17,7 +17,15 @@ public sealed class OutlierPipelineTests
 
         var hit = new HighRateSample(1.01, 2, 1.0f, LatG: 3.0f, LongG: 2.0f, VertG: 0.0f, SpeedKmh: 120f, Brake: 0f);
         Assert.Equal(ImpactTriggerKind.HorizontalG, detector.Process(in hit, settings));
-        Assert.Equal(1, detector.HorizontalGTriggers);
+        // Consecutive 333 Hz samples within the same 50 ms hit coalesce into 1 distinct ImpactCount event
+        for (var i = 1; i <= 15; i++)
+        {
+            var cont = new HighRateSample(1.01 + i * 0.003, 2 + i, 1.0f, LatG: 3.2f, LongG: 2.0f, VertG: 0.0f, SpeedKmh: 120f, Brake: 0f);
+            detector.Process(in cont, settings);
+        }
+
+        Assert.Equal(1, detector.ImpactCount);
+        Assert.True(detector.HorizontalGTriggers >= 1);
     }
 
     [Fact]

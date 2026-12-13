@@ -201,7 +201,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         var lines = _app.LogSink.Snapshot();
         LogText = string.Join(Environment.NewLine, lines);
 
-        _overlayManager.Refresh(frame.Status);
+        _overlayManager.Refresh(frame.Status, _app.DispatcherService.KillSwitchEngaged);
         if (EditOverlayLayoutMode != _overlayManager.IsEditLayoutMode)
         {
             EditOverlayLayoutMode = _overlayManager.IsEditLayoutMode;

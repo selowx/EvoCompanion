@@ -11,6 +11,7 @@ public sealed class ImpactDetector
     private readonly Queue<(double Time, float LatG, float LongG, float VertG)> _gHistory = new(32);
     private readonly Queue<(double Time, float SpeedKmh)> _unbrakedSpeedHistory = new(256);
     private readonly List<(double Start, double End)> _exclusionWindows = new(16);
+    private double _lastImpactEventTime = double.NegativeInfinity;
 
     public long ImpactCount { get; private set; }
     public long HorizontalGTriggers { get; private set; }
@@ -106,7 +107,13 @@ public sealed class ImpactDetector
 
         if (trigger != ImpactTriggerKind.None)
         {
-            ImpactCount++;
+            // Count distinct impact events (coalesce consecutive 333 Hz samples within 0.5 s of the same hit)
+            if (double.IsNegativeInfinity(_lastImpactEventTime) || t - _lastImpactEventTime > 0.5)
+            {
+                ImpactCount++;
+            }
+
+            _lastImpactEventTime = t;
             AddExclusionWindow(t - settings.ImpactPreWindowSec, t + settings.ImpactPostWindowSec, t);
         }
 
@@ -132,6 +139,7 @@ public sealed class ImpactDetector
         _gHistory.Clear();
         _unbrakedSpeedHistory.Clear();
         _exclusionWindows.Clear();
+        _lastImpactEventTime = double.NegativeInfinity;
         ImpactCount = 0;
         HorizontalGTriggers = 0;
         JerkTriggers = 0;

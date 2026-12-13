@@ -23,9 +23,9 @@ Items marked `[x]` were verified in live Session A (`Audi RS 6 Avant @ Suzuka`, 
 - [ ] (Optional if using vJoy) Run `Probe --test-output vjoy 1:1`, bind in AC EVO controls menu, and press `Ctrl+C` while a button is held to verify vJoy Monitor shows immediate release.
 
 ## M12 — Module A: Automatic Transmission (TCU)
-- [ ] Paddle car in **Sport** mode: confirm smooth load-based upshifts, braking downshifts, and kickdown overtakes without hunting.
+- [x] Paddle car in **Sport** mode: confirm smooth load-based upshifts (including full throttle while turning), braking downshifts, anti-stall in Manual mode, and kickdown overtakes without hunting.
 - [x] Press a physical paddle: confirm TCU enters `ManualTemp` immediately, holding Right Paddle ~1.5 s returns immediately to `Auto`, and timer returns to `Auto` after 8 s.
-- [ ] Confirm kill switch (`core.kill_switch`) immediately pauses all shift emissions and releases held outputs.
+- [x] Confirm kill switch (`core.kill_switch`) immediately pauses all shift emissions, releases held outputs, and displays `KILL SWITCH` indicator on active overlays.
 - [ ] (If H-shifter attached) Test **Auto-Yield** (engaging a gate yields to `YieldH`; neutral resumes after 0.3 s) and **PRND** selector mode.
 - [ ] (If H-shifter attached) Record in `docs/acevo/FIELD_VERIFICATION.md` whether AC EVO accepts sequential input while an H-shifter is configured.
 
@@ -36,7 +36,7 @@ Items marked `[x]` were verified in live Session A (`Audi RS 6 Avant @ Suzuka`, 
 - [x] Switch rapidly Left → Right → Left: confirm no spurious cancels occur and no blinker is left stuck on.
 
 ## M14 & M15 — Module C: FFB Helpers
-- [ ] Drive a lap including a kerb slam or wall tap: confirm `ImpactDetector` flags the impact and excludes `[t-0.5s, t+2.0s]` from the clean histogram.
+- [x] Drive a lap including a kerb slam or wall tap: confirm `ImpactDetector` flags the impact and excludes `[t-0.5s, t+2.0s]` from the clean histogram.
 - [x] Confirm the live clipping bar and 5 s clip % match heavy cornering load on the wheel (live green/amber/red bar moves continuously after clock sync fix).
 - [ ] In the pit lane (or paused), run the non-modal **FFB Calibration Wizard** to calibrate `stepPctPerPress` and confirm whether `finalFF` is pre-gain or post-gain (update `docs/acevo/FIELD_VERIFICATION.md`).
 - [ ] Drive 3 clean laps on a car and verify the Auto-Gain recommendation stabilizes within ±2 %.

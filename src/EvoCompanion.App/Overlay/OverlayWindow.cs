@@ -9,10 +9,14 @@ namespace EvoCompanion.App.Overlay;
 public sealed class OverlayWindow : Window
 {
     private static readonly SolidColorBrush EditBorderBrush = new(Color.FromRgb(0xFF, 0xB8, 0x6C));
+    private static readonly SolidColorBrush KillBorderBrush = new(Color.FromRgb(0xFF, 0x55, 0x55));
+    private static readonly SolidColorBrush KillBadgeBgBrush = new(Color.FromArgb(0xEE, 0xC6, 0x28, 0x28));
 
     private readonly Border _frameBorder;
+    private readonly Border _killBadge;
     private readonly ScaleTransform _scaleTransform;
     private bool _editLayout;
+    private bool _killSwitchEngaged;
     private bool _snapToGrid = true;
     private double _gridSize = OverlayGridWindow.MinorGridStep;
     private bool _suppressBoundsEvent;
@@ -35,9 +39,31 @@ public sealed class OverlayWindow : Window
         _scaleTransform = new ScaleTransform(layout.Scale, layout.Scale);
         content.LayoutTransform = _scaleTransform;
 
+        _killBadge = new Border
+        {
+            Background = KillBadgeBgBrush,
+            CornerRadius = new CornerRadius(3),
+            Padding = new Thickness(5, 1, 5, 1),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top,
+            Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false,
+            Child = new TextBlock
+            {
+                Text = "KILL SWITCH",
+                FontSize = 9,
+                FontWeight = FontWeights.Bold,
+                Foreground = Brushes.White
+            }
+        };
+
+        var hostGrid = new Grid();
+        hostGrid.Children.Add(content);
+        hostGrid.Children.Add(_killBadge);
+
         _frameBorder = new Border
         {
-            Child = content,
+            Child = hostGrid,
             BorderThickness = new Thickness(0),
             BorderBrush = Brushes.Transparent,
             Background = Brushes.Transparent
@@ -78,10 +104,40 @@ public sealed class OverlayWindow : Window
     {
         _editLayout = editLayout;
         _snapToGrid = snapToGrid;
-        _frameBorder.BorderThickness = editLayout ? new Thickness(2) : new Thickness(0);
-        _frameBorder.BorderBrush = editLayout ? EditBorderBrush : Brushes.Transparent;
+        UpdateBorderVisual();
         Cursor = editLayout ? Cursors.SizeAll : Cursors.Arrow;
         ClickThroughHelper.Apply(this, editLayout);
+    }
+
+    public void SetKillSwitchEngaged(bool engaged)
+    {
+        if (_killSwitchEngaged == engaged)
+        {
+            return;
+        }
+
+        _killSwitchEngaged = engaged;
+        _killBadge.Visibility = engaged ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBorderVisual();
+    }
+
+    private void UpdateBorderVisual()
+    {
+        if (_editLayout)
+        {
+            _frameBorder.BorderThickness = new Thickness(2);
+            _frameBorder.BorderBrush = EditBorderBrush;
+        }
+        else if (_killSwitchEngaged)
+        {
+            _frameBorder.BorderThickness = new Thickness(1.5);
+            _frameBorder.BorderBrush = KillBorderBrush;
+        }
+        else
+        {
+            _frameBorder.BorderThickness = new Thickness(0);
+            _frameBorder.BorderBrush = Brushes.Transparent;
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
