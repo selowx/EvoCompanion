@@ -16,3 +16,6 @@ These 🎮 acceptance checks were skipped during unattended execution and should
 - [ ] Run `dotnet run --project tools/EvoCompanion.Probe -- --test-output vjoy 1:1` (after installing vJoy + copying `vJoyInterface.dll` into `lib/vjoy/`) and confirm AC EVO's controls menu detects the pulse and binds it.
 - [ ] Run `dotnet run --project tools/EvoCompanion.Probe -- --test-output key 0x1E` while AC EVO is focused and confirm keystroke shifts gear; confirm `ActionDispatcher` drops with `NotForeground` when another window is focused.
 - [ ] Stop Probe with Ctrl+C while a vJoy button is held and verify via vJoy Monitor that it releases cleanly.
+
+## M11 — TCU Open-Loop Real-Trace Check
+- [ ] Once `tests/TestData/traces/hotlap.jsonl` is recorded in M6, run `dotnet run --project tools/EvoCompanion.DevHost -- --source replay --file tests/TestData/traces/hotlap.jsonl --modules tcu --fast` and confirm braking downshifts and mid-corner holds look plausible.

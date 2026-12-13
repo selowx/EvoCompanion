@@ -12,3 +12,4 @@
 - M8: Implemented HighResolutionTickTimer, SendInputEmitter, VJoyNative/VJoyEmitter, CompositeEmitter, Win32ForegroundProbe, DispatcherRunner, and Probe --test-output mode (104/104 tests passed).
 - M9: Implemented UI.Abstractions contracts and WPF App Shell (Bootstrapper, Serilog + in-memory log sink, single-instance mutex, Telemetry/Input/Dispatcher/ModuleThread/ShutdownGuard services, Dashboard/Telemetry/Bindings/Modules/Log tabs) (106/106 tests passed).
 - M10: Implemented TCU core logic (TcuSettings, ShiftCurves, SignalConditioner, GearRatioLearner, ShiftPlanner core rules, sequential ShiftExecutor, TcuDiagnostics, TcuModule) and DevHost TCU registration (119/119 tests passed).
+- M11: Implemented TCU holds (cornering, lift-off), SlipDetector (wheelspin + drift mode), KickdownDetector (multi-gear skip + money-shift guard), braking downshifts (with ABS/stall guard), and selector/standing-start rules (135/135 tests passed).

@@ -5,6 +5,10 @@ public sealed class ShiftPlanner
     private const double LimiterHoldSeconds = 0.15;
     private const double LimiterMinCooldown = 0.20;
     private const double LowSpeedMinCooldown = 0.20;
+    private const double KickdownMinCooldown = 0.15;
+    private const float BrakingMinDecelLongG = -0.15f;
+    private const float StandingStartMaxSpeedKmh = 3.0f;
+    private const float SafetyMinBrake = 0.20f;
 
     private double _limiterDwell;
     private double _upDwell;
@@ -16,9 +20,12 @@ public sealed class ShiftPlanner
     public float LastDownThreshold { get; private set; }
     public float LastProjUp { get; private set; }
     public float LastProjDown { get; private set; }
+    public bool UnsafeReverseRequested { get; private set; }
 
     public ShiftDecision Evaluate(in PlannerInput input)
     {
+        UnsafeReverseRequested = false;
+
         var frame = input.Frame;
         var g = frame.Gear;
         var maxRpm = frame.MaxRpm;
@@ -61,6 +68,14 @@ public sealed class ShiftPlanner
         var sinceLastShift = now - input.LastShiftTime;
         var sinceLastUp = now - input.LastUpshiftTime;
 
+        // Selector & standing-start handling (TCU.md §8)
+        var selectorDecision = EvaluateSelector(in input, g, sinceLastShift);
+        if (selectorDecision.HasValue)
+        {
+            ResetDwells();
+            return selectorDecision.Value;
+        }
+
         // Rule 2: Limiter guard (overrides all holds except drift-hold)
         if (g >= 1 && g < input.MaxGear && !input.DriftHold && r >= input.Settings.RLimiter)
         {
@@ -83,7 +98,33 @@ public sealed class ShiftPlanner
             return new ShiftDecision(ShiftDecisionKind.Down, 1, ShiftDecisionReason.LowSpeedStop);
         }
 
-        // Extension point (M11): Rule 4 (Kickdown) & Rule 5 (Braking downshift) & §8 (Selector standing start/R/N)
+        // Rule 4: Kickdown (bypasses dwell and lockDownAfterUp)
+        if (input.KickdownSteps > 0 && g > 1 && !input.DriftHold && sinceLastShift >= KickdownMinCooldown)
+        {
+            var clampedSteps = Math.Min(input.KickdownSteps, g - 1);
+            ResetDwells();
+            return new ShiftDecision(ShiftDecisionKind.Down, clampedSteps, ShiftDecisionReason.Kickdown);
+        }
+
+        // Rule 5: Braking downshift
+        if (input.Signals.Braking &&
+            frame.LongG < BrakingMinDecelLongG &&
+            g > 1 &&
+            !input.DriftHold &&
+            sinceLastShift >= input.Settings.CooldownBrake)
+        {
+            var maxBrakeR = Math.Min(input.Profile.RBrake, input.Settings.ROverRev);
+            if (rProjDn <= maxBrakeR)
+            {
+                var absOrLock = frame.AbsActive || input.RearLocking;
+                var stallGuard = r < input.Curves.EvaluateDown(0f);
+                if (!absOrLock || stallGuard)
+                {
+                    ResetDwells();
+                    return new ShiftDecision(ShiftDecisionKind.Down, 1, ShiftDecisionReason.BrakingDownshift);
+                }
+            }
+        }
 
         // Rule 6: Normal upshift
         var canUpshift =
@@ -143,5 +184,81 @@ public sealed class ShiftPlanner
         _limiterDwell = 0.0;
         _upDwell = 0.0;
         _downDwell = 0.0;
+    }
+
+    private ShiftDecision? EvaluateSelector(in PlannerInput input, int g, double sinceLastShift)
+    {
+        var frame = input.Frame;
+
+        switch (input.Selector)
+        {
+            case TcuSelector.M:
+                return ShiftDecision.None();
+
+            case TcuSelector.R:
+                if (g == -1)
+                {
+                    return ShiftDecision.None();
+                }
+
+                if (frame.SpeedKmh < StandingStartMaxSpeedKmh && frame.Brake >= SafetyMinBrake)
+                {
+                    if (sinceLastShift >= LowSpeedMinCooldown)
+                    {
+                        return new ShiftDecision(ShiftDecisionKind.Down, g + 1, ShiftDecisionReason.SelectorReverse);
+                    }
+
+                    return ShiftDecision.None();
+                }
+
+                UnsafeReverseRequested = true;
+                return ShiftDecision.None();
+
+            case TcuSelector.N:
+                if (g == 0)
+                {
+                    return ShiftDecision.None();
+                }
+
+                if (sinceLastShift >= LowSpeedMinCooldown)
+                {
+                    if (g > 0)
+                    {
+                        return new ShiftDecision(ShiftDecisionKind.Down, g, ShiftDecisionReason.SelectorNeutral);
+                    }
+
+                    if (g == -1)
+                    {
+                        return new ShiftDecision(ShiftDecisionKind.Up, 1, ShiftDecisionReason.SelectorNeutral);
+                    }
+                }
+
+                return ShiftDecision.None();
+
+            default: // D, S, T
+                if (g == 0)
+                {
+                    if (frame.SpeedKmh < StandingStartMaxSpeedKmh && sinceLastShift >= LowSpeedMinCooldown)
+                    {
+                        return new ShiftDecision(ShiftDecisionKind.Up, 1, ShiftDecisionReason.SelectorStandingStart);
+                    }
+
+                    return ShiftDecision.None();
+                }
+
+                if (g == -1)
+                {
+                    if (frame.SpeedKmh < StandingStartMaxSpeedKmh &&
+                        frame.Brake >= SafetyMinBrake &&
+                        sinceLastShift >= LowSpeedMinCooldown)
+                    {
+                        return new ShiftDecision(ShiftDecisionKind.Up, 2, ShiftDecisionReason.SelectorStandingStart);
+                    }
+
+                    return ShiftDecision.None();
+                }
+
+                return null; // Normal forward driving (g >= 1)
+        }
     }
 }
