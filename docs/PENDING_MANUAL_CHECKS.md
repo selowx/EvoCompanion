@@ -11,3 +11,8 @@ These 🎮 acceptance checks were skipped during unattended execution and should
 ## M7 — Windows Hardware Input Listener
 - [ ] With AC EVO running and FFB active, run `dotnet run --project tools/EvoCompanion.Probe -- --inputs` and confirm paddle, H-gate, and button-box presses appear while **in-game FFB stays fully working** and paddles still shift in-game.
 - [ ] Type in another window and confirm key events appear. Confirm keys injected via `SendInput` (tested in M8) are **not** echoed by the keyboard hook.
+
+## M8 — Output Emitters, High-Res Timer, Kill Switch
+- [ ] Run `dotnet run --project tools/EvoCompanion.Probe -- --test-output vjoy 1:1` (after installing vJoy + copying `vJoyInterface.dll` into `lib/vjoy/`) and confirm AC EVO's controls menu detects the pulse and binds it.
+- [ ] Run `dotnet run --project tools/EvoCompanion.Probe -- --test-output key 0x1E` while AC EVO is focused and confirm keystroke shifts gear; confirm `ActionDispatcher` drops with `NotForeground` when another window is focused.
+- [ ] Stop Probe with Ctrl+C while a vJoy button is held and verify via vJoy Monitor that it releases cleanly.

@@ -11,6 +11,8 @@ internal static class Program
     {
         string? recordPath = null;
         var inputsMode = false;
+        string? testOutputKind = null;
+        string? testOutputBinding = null;
         for (var i = 0; i < args.Length; i++)
         {
             if (args[i] == "--record" && i + 1 < args.Length)
@@ -20,6 +22,11 @@ internal static class Program
             else if (args[i] == "--inputs")
             {
                 inputsMode = true;
+            }
+            else if (args[i] == "--test-output" && i + 2 < args.Length)
+            {
+                testOutputKind = args[++i];
+                testOutputBinding = args[++i];
             }
         }
 
@@ -33,6 +40,11 @@ internal static class Program
         if (inputsMode)
         {
             return InputMode.Run(cts.Token);
+        }
+
+        if (testOutputKind is not null && testOutputBinding is not null)
+        {
+            return OutputTestMode.Run(testOutputKind, testOutputBinding, cts.Token);
         }
 
         var options = new AcEvoAdapterOptions();
