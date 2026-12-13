@@ -11,3 +11,4 @@
 - M7: Implemented passive Windows input listeners (HiddenWindow, DeviceCatalog excluding vJoy, DirectInputListener, LowLevelKeyboardHook ignoring LLKHF_INJECTED) and Probe --inputs mode (102/102 tests passed).
 - M8: Implemented HighResolutionTickTimer, SendInputEmitter, VJoyNative/VJoyEmitter, CompositeEmitter, Win32ForegroundProbe, DispatcherRunner, and Probe --test-output mode (104/104 tests passed).
 - M9: Implemented UI.Abstractions contracts and WPF App Shell (Bootstrapper, Serilog + in-memory log sink, single-instance mutex, Telemetry/Input/Dispatcher/ModuleThread/ShutdownGuard services, Dashboard/Telemetry/Bindings/Modules/Log tabs) (106/106 tests passed).
+- M10: Implemented TCU core logic (TcuSettings, ShiftCurves, SignalConditioner, GearRatioLearner, ShiftPlanner core rules, sequential ShiftExecutor, TcuDiagnostics, TcuModule) and DevHost TCU registration (119/119 tests passed).

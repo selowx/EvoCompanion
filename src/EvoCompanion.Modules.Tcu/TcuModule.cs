@@ -1,0 +1,213 @@
+using System.Text.Json.Nodes;
+using EvoCompanion.Core.Actions;
+using EvoCompanion.Core.Input;
+using EvoCompanion.Core.Modules;
+using EvoCompanion.Core.Telemetry;
+using EvoCompanion.Modules.Tcu.Logic;
+
+namespace EvoCompanion.Modules.Tcu;
+
+public sealed class TcuModule : IModule
+{
+    public const string ModuleId = "tcu";
+
+    private readonly SignalConditioner _conditioner = new();
+    private readonly GearRatioLearner _learner = new();
+    private readonly ShiftPlanner _planner = new();
+    private readonly ShiftExecutor _executor = new();
+
+    private IModuleContext? _ctx;
+    private TcuSettings _settings = new();
+    private TcuMode _activeMode = TcuMode.Comfort;
+    private TcuSelector _selector = TcuSelector.D;
+    private ShiftCurves _curves = new(TcuModeProfile.CreateComfort().UpshiftRpmRatio, TcuModeProfile.CreateComfort().DownshiftRpmRatio);
+    private ShiftDecision _lastDecision = ShiftDecision.None();
+
+    public ModuleDescriptor Descriptor { get; } = new(
+        ModuleId,
+        "Automatic Transmission (TCU)",
+        new Version(1, 0),
+        "Load-based realistic automatic transmission with hysteresis, ratio learning, and hardware override modes.");
+
+    public void Register(IModuleRegistrar registrar)
+    {
+        registrar.DeclareInput(new LogicalInputDef("tcu.paddle_up", "Paddle Up", InputKind.Button));
+        registrar.DeclareInput(new LogicalInputDef("tcu.paddle_down", "Paddle Down", InputKind.Button));
+        registrar.DeclareInput(new LogicalInputDef("tcu.manual_toggle", "Manual Mode Toggle", InputKind.Button));
+        registrar.DeclareInput(new LogicalInputDef("tcu.mode_cycle", "Driving Mode Cycle", InputKind.Button));
+        registrar.DeclareInput(new LogicalInputDef("tcu.gate_R", "H-Shifter Gate R", InputKind.Button));
+        for (var g = 1; g <= 7; g++)
+        {
+            registrar.DeclareInput(new LogicalInputDef($"tcu.gate_{g}", $"H-Shifter Gate {g}", InputKind.Button));
+        }
+
+        registrar.DeclareAction(new LogicalActionDef(ShiftExecutor.ActionShiftUp, "Shift Up", ActionKind.Pulse, 40));
+        registrar.DeclareAction(new LogicalActionDef(ShiftExecutor.ActionShiftDown, "Shift Down", ActionKind.Pulse, 40));
+        registrar.DeclareAction(new LogicalActionDef("tcu.slot_R", "Gear Slot R", ActionKind.Hold));
+        for (var g = 1; g <= 8; g++)
+        {
+            registrar.DeclareAction(new LogicalActionDef($"tcu.slot_{g}", $"Gear Slot {g}", ActionKind.Hold));
+        }
+
+        registrar.DeclareAction(new LogicalActionDef("tcu.clutch_axis", "Virtual Clutch Axis (Experimental)", ActionKind.Axis));
+
+        registrar.DeclareSettings<TcuSettings>(ModuleId);
+    }
+
+    public void Start(IModuleContext context)
+    {
+        _ctx = context ?? throw new ArgumentNullException(nameof(context));
+        ReloadSettings();
+    }
+
+    public void OnSessionChanged(SessionInfo session)
+    {
+        _conditioner.Reset();
+        _learner.Reset();
+        _planner.ResetDwells();
+        _executor.Reset();
+
+        ReloadSettings();
+        _learner.SetSessionMaxGear(session.MaxGear);
+        _learner.LoadPersisted(_settings.LearnedRatios);
+    }
+
+    public void OnSettingsChanged()
+    {
+        ReloadSettings();
+    }
+
+    public void OnTick(in TickContext tick)
+    {
+        if (_ctx is null)
+        {
+            return;
+        }
+
+        var frame = tick.Frame;
+        if (frame.Status != GameStatus.Live || !frame.IsFresh)
+        {
+            if (_executor.IsBusy)
+            {
+                _executor.Abort(_ctx.Actions);
+            }
+
+            PublishDiagnostics(TcuState.Suspended, frame, default, TcuHoldFlags.None);
+            return;
+        }
+
+        var signals = _conditioner.Update(in frame, tick.Time, tick.Dt);
+
+        if (_learner.Update(in frame, signals.RpmDot, slipActive: false, tick.Time, tick.Dt))
+        {
+            PersistLearnedRatios();
+        }
+
+        _executor.Update(
+            frame.Gear,
+            tick.Time,
+            _settings,
+            _ctx.Actions,
+            _ctx.Diagnostics,
+            learnedMax => _learner.LearnMaxGear(learnedMax));
+
+        var profile = _settings.GetProfile(_activeMode);
+        var plannerInput = new PlannerInput
+        {
+            Time = tick.Time,
+            Dt = tick.Dt,
+            Frame = frame,
+            Signals = signals,
+            Settings = _settings,
+            Profile = profile,
+            Curves = _curves,
+            Learner = _learner,
+            ExecutorBusy = _executor.IsBusy || _executor.IsSuspended(tick.Time),
+            LastShiftTime = _executor.LastShiftTime,
+            LastUpshiftTime = _executor.LastUpshiftTime,
+            MaxGear = _learner.MaxGear,
+            Holds = signals.Braking ? TcuHoldFlags.Braking : TcuHoldFlags.None,
+            Selector = _selector
+        };
+
+        var decision = _planner.Evaluate(in plannerInput);
+        if (decision.Kind != ShiftDecisionKind.None)
+        {
+            _lastDecision = decision;
+            _executor.TryStart(decision, frame.Gear, tick.Time, _settings, _ctx.Actions);
+        }
+
+        PublishDiagnostics(TcuState.Auto, frame, signals, plannerInput.Holds);
+    }
+
+    public void Stop()
+    {
+        if (_ctx is not null)
+        {
+            _executor.Abort(_ctx.Actions);
+        }
+    }
+
+    private void ReloadSettings()
+    {
+        if (_ctx is null)
+        {
+            return;
+        }
+
+        _settings = _ctx.Settings.Get<TcuSettings>(ModuleId);
+        _activeMode = _settings.Mode;
+        _selector = _activeMode switch
+        {
+            TcuMode.Sport => TcuSelector.S,
+            TcuMode.Track => TcuSelector.T,
+            _ => TcuSelector.D
+        };
+
+        var profile = _settings.GetProfile(_activeMode);
+        _curves = new ShiftCurves(profile.UpshiftRpmRatio, profile.DownshiftRpmRatio, _ctx.Logger);
+    }
+
+    private void PersistLearnedRatios()
+    {
+        if (_ctx is null)
+        {
+            return;
+        }
+
+        var ratios = _learner.ExportValidRatios();
+        var obj = new JsonObject();
+        foreach (var kvp in ratios)
+        {
+            obj[kvp.Key.ToString()] = kvp.Value;
+        }
+
+        _ctx.SettingsWriter.SetCarValue(ModuleId, "learnedRatios", obj);
+    }
+
+    private void PublishDiagnostics(
+        TcuState state,
+        TelemetryFrame frame,
+        ConditionedSignals signals,
+        TcuHoldFlags holds)
+    {
+        _ctx?.Diagnostics.Publish(new TcuDiagnostics(
+            State: state,
+            Mode: _activeMode,
+            Selector: _selector,
+            Gear: frame.Gear,
+            ExpectedGear: _executor.IsPending ? _executor.ExpectedGear : frame.Gear,
+            RpmRatio: _planner.LastR,
+            EffectiveRpmRatio: _planner.LastREff,
+            Load: signals.Load,
+            UpThreshold: _planner.LastUpThreshold,
+            DownThreshold: _planner.LastDownThreshold,
+            ProjectedUp: _planner.LastProjUp,
+            ProjectedDown: _planner.LastProjDown,
+            ActiveHolds: holds,
+            LearnedRatios: _learner.Snapshot(),
+            LastDecision: _lastDecision,
+            ShiftCount: _executor.ShiftCount,
+            LastShiftTime: _executor.LastShiftTime));
+    }
+}

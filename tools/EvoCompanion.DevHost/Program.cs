@@ -6,6 +6,7 @@ using EvoCompanion.Core.Config;
 using EvoCompanion.Core.Modules;
 using EvoCompanion.Core.Telemetry;
 using EvoCompanion.Core.Timing;
+using EvoCompanion.Modules.Tcu;
 using EvoCompanion.Telemetry.Mock;
 using EvoCompanion.Telemetry.Mock.Recording;
 using EvoCompanion.Telemetry.Mock.Scenarios;
@@ -201,6 +202,9 @@ internal static class Program
             {
                 case "echo":
                     list.Add(new EchoModule());
+                    break;
+                case "tcu":
+                    list.Add(new TcuModule());
                     break;
                 default:
                     Console.WriteLine($"[devhost] Unknown module '{raw}' (not yet registered).");
