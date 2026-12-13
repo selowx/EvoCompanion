@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EvoCompanion.Core\EvoCompanion.Core.csproj" />
+    <ProjectReference Include="..\..\src\EvoCompanion.Telemetry.Mock\EvoCompanion.Telemetry.Mock.csproj" />
+    <ProjectReference Include="..\..\src\EvoCompanion.Modules.Ffb\EvoCompanion.Modules.Ffb.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+</Project>

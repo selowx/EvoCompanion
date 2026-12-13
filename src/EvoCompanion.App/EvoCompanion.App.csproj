@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EvoCompanion.Core\EvoCompanion.Core.csproj" />
+    <ProjectReference Include="..\EvoCompanion.UI.Abstractions\EvoCompanion.UI.Abstractions.csproj" />
+    <ProjectReference Include="..\EvoCompanion.Telemetry.Mock\EvoCompanion.Telemetry.Mock.csproj" />
+    <ProjectReference Include="..\EvoCompanion.Telemetry.AcEvo\EvoCompanion.Telemetry.AcEvo.csproj" />
+    <ProjectReference Include="..\EvoCompanion.Input.Windows\EvoCompanion.Input.Windows.csproj" />
+    <ProjectReference Include="..\EvoCompanion.Modules.Tcu\EvoCompanion.Modules.Tcu.csproj" />
+    <ProjectReference Include="..\EvoCompanion.Modules.Blinker\EvoCompanion.Modules.Blinker.csproj" />
+    <ProjectReference Include="..\EvoCompanion.Modules.Ffb\EvoCompanion.Modules.Ffb.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
+    <PackageReference Include="Serilog.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+</Project>

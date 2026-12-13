@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.jsonl
+TestResults/
+publish/
+lib/vjoy/*.dll
