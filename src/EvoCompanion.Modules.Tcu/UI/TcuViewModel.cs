@@ -77,7 +77,7 @@ public sealed partial class TcuViewModel : ObservableObject
     [ObservableProperty] private bool _syncWithGameDriveMode = true;
     [ObservableProperty] private bool _adaptiveModeEnabled;
     [ObservableProperty] private double _adaptiveRelaxSeconds = 15.0;
-    [ObservableProperty] private bool _bothPaddlesCycleMode = true;
+    [ObservableProperty] private bool _bothPaddlesCycleMode;
     [ObservableProperty] private bool _suspendInPit = true;
     [ObservableProperty] private bool _driftMode;
     [ObservableProperty] private bool _gatesBoundInGame;

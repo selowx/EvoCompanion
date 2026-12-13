@@ -93,9 +93,9 @@
             <CheckBox Content="Adaptive Mode (auto-boost Comfort → Sport → Track when driving hard)"
                       IsChecked="{Binding AdaptiveModeEnabled}" Margin="0,3"
                       ToolTip="Real-world ZF8-style adaptive TCU: automatically bumps up shift aggressiveness during hard acceleration, cornering, or braking, and relaxes smoothly when cruising." />
-            <CheckBox Content="Pull Left + Right paddles together to cycle driving mode"
+            <CheckBox Content="Pull Left + Right paddles together to cycle driving mode (optional)"
                       IsChecked="{Binding BothPaddlesCycleMode}" Margin="0,3"
-                      ToolTip="Pull both shift paddles simultaneously while driving to cycle Comfort → Sport → Track without needing an extra wheel button." />
+                      ToolTip="Off by default. Note: if paddles are also bound directly in AC EVO, pulling both paddles may still cause AC EVO to shift up/down; prefer Car Drive Mode Sync or binding a dedicated tcu.mode_cycle button." />
             <CheckBox Content="Anti-stall auto-downshift when stopping in Manual mode"
                       IsChecked="{Binding ManualAntiStallEnabled}" Margin="0,3"
                       ToolTip="Automatically steps down to 1st gear if you slow to a stop while in a high Manual gear so the engine does not stall." />

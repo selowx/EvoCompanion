@@ -28,7 +28,7 @@ public sealed record TcuSettings
     public bool SyncWithGameDriveMode { get; init; } = true;
     public bool AdaptiveModeEnabled { get; init; }
     public double AdaptiveRelaxSeconds { get; init; } = 15.0;
-    public bool BothPaddlesCycleMode { get; init; } = true;
+    public bool BothPaddlesCycleMode { get; init; }
     public bool SuspendInPit { get; init; } = true;
     public HShifterMode HShifterMode { get; init; } = HShifterMode.Off;
     public YieldResumeMode YieldResume { get; init; } = YieldResumeMode.AutoNeutral;
