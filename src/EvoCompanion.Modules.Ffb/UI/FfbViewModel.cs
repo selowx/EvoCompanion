@@ -55,6 +55,14 @@ public sealed partial class FfbViewModel : ObservableObject
     [ObservableProperty] private string _recommendationText = "Auto-gain advisor: collecting data...";
     [ObservableProperty] private string _nudgerStateText = "Disabled";
 
+    // Calibration wizard (non-modal, disabled while Live outside pit)
+    [ObservableProperty] private bool _isWizardAllowed = true;
+    [ObservableProperty] private string _wizardAvailabilityMessage = string.Empty;
+    [ObservableProperty] private float _wizardStartGainPct = 100.0f;
+    [ObservableProperty] private int _wizardPressCount = 5;
+    [ObservableProperty] private float _wizardObservedNewGainPct = 105.0f;
+    [ObservableProperty] private string _wizardComputedStepText = "1.00 % / press";
+
     [RelayCommand]
     private void SaveGlobal() => Save(SettingsScope.Global);
 
@@ -66,6 +74,44 @@ public sealed partial class FfbViewModel : ObservableObject
     {
         ApplyToProperties(new FfbSettings());
         StatusMessage = "Defaults loaded (click Save to apply).";
+    }
+
+    [RelayCommand]
+    private void ComputeWizardStep()
+    {
+        if (WizardPressCount <= 0)
+        {
+            WizardComputedStepText = "Press count must be >= 1";
+            return;
+        }
+
+        var step = MathF.Abs(WizardObservedNewGainPct - WizardStartGainPct) / WizardPressCount;
+        if (step < 0.1f)
+        {
+            WizardComputedStepText = "No gain change detected";
+            return;
+        }
+
+        StepPctPerPress = Math.Clamp(step, 0.1f, 20.0f);
+        WizardComputedStepText = string.Create(CultureInfo.InvariantCulture, $"{StepPctPerPress:F2} % / press");
+    }
+
+    [RelayCommand]
+    private void ApplyWizardCalibration()
+    {
+        if (!IsWizardAllowed)
+        {
+            StatusMessage = "Calibration wizard is locked while driving on track. Pause or enter pits first.";
+            return;
+        }
+
+        ComputeWizardStep();
+        CurrentGainPct = Math.Clamp(WizardObservedNewGainPct, GainMinPct, GainMaxPct);
+        Save(SettingsScope.Global);
+        Save(SettingsScope.CurrentCar);
+        StatusMessage = string.Create(
+            CultureInfo.InvariantCulture,
+            $"Wizard applied: CurrentGain={CurrentGainPct:F1}%, Step={StepPctPerPress:F2}%/press, PostGain={SignalIsPostGain}.");
     }
 
     public static Brush BrushForLevel(float level)
@@ -150,6 +196,10 @@ public sealed partial class FfbViewModel : ObservableObject
             CultureInfo.InvariantCulture,
             $"Gated: {diag.RejectedGated} (NotLive={diag.GatedNotLive}, Stale={diag.GatedStale}, Pit={diag.GatedInPit}, Slow={diag.GatedLowSpeed}) | Impact: {diag.RejectedImpact} ({diag.ImpactCount} events) | Spike: {diag.RejectedSpike}");
         NudgerStateText = diag.NudgerState;
+        IsWizardAllowed = diag.CanRunCalibrationWizard;
+        WizardAvailabilityMessage = diag.CanRunCalibrationWizard
+            ? string.Empty
+            : "Wizard locked while Live on track. Pause the game or return to the pit lane to calibrate.";
 
         RecommendationText = diag.Recommendation is { } rec
             ? string.Create(

@@ -1,0 +1,51 @@
+<UserControl x:Class="EvoCompanion.Modules.Ffb.UI.CalibrationWizardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border BorderBrush="#336699" BorderThickness="1" CornerRadius="6" Padding="10" Background="#F6F9FC">
+        <StackPanel>
+            <TextBlock Text="FFB Gain &amp; Hotkey Calibration Wizard (Non-Modal)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <TextBlock Text="{Binding WizardAvailabilityMessage}" Foreground="#B71C1C" FontWeight="SemiBold" Margin="0,0,0,8" TextWrapping="Wrap" />
+
+            <StackPanel IsEnabled="{Binding IsWizardAllowed}">
+                <TextBlock Text="Step 1: Enter the current in-game FFB Gain (%) shown in AC EVO:" FontWeight="SemiBold" Margin="0,4,0,2" />
+                <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
+                    <TextBlock Text="Initial In-Game Gain (%):" Width="180" VerticalAlignment="Center" />
+                    <TextBox Text="{Binding WizardStartGainPct}" Width="100" />
+                </StackPanel>
+
+                <TextBlock Text="Step 2: Calibrate FFB hotkey step size:" FontWeight="SemiBold" Margin="0,4,0,2" />
+                <TextBlock Text="Press your bound ffb.gain_up key N times in AC EVO (in pit or menu), then enter the new in-game FFB gain value:"
+                           TextWrapping="Wrap" Foreground="#444444" Margin="0,0,0,4" />
+                <Grid Margin="0,2,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="180" />
+                        <ColumnDefinition Width="120" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Number of Presses (N):" VerticalAlignment="Center" Margin="0,2" />
+                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding WizardPressCount}" Margin="0,2" />
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="New In-Game Gain (%):" VerticalAlignment="Center" Margin="0,2" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding WizardObservedNewGainPct}" Margin="0,2" />
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Calculated Step (%):" VerticalAlignment="Center" Margin="0,2" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding WizardComputedStepText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,2" />
+                </Grid>
+
+                <TextBlock Text="Step 3: Confirm finalFF signal mode (FIELD_VERIFICATION default = post-gain):" FontWeight="SemiBold" Margin="0,4,0,2" />
+                <CheckBox Content="finalFF is post-gain (changes when you adjust in-game FFB gain)"
+                          IsChecked="{Binding SignalIsPostGain}" Margin="0,4,0,8" />
+
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Compute Step" Command="{Binding ComputeWizardStepCommand}" Padding="10,4" Margin="0,0,8,0" />
+                    <Button Content="Apply Calibration (Car &amp; Global Step)" Command="{Binding ApplyWizardCalibrationCommand}" Padding="10,4" />
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

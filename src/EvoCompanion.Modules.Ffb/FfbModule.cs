@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using EvoCompanion.Core.Actions;
 using EvoCompanion.Core.Input;
 using EvoCompanion.Core.Modules;
@@ -20,6 +21,8 @@ public sealed class FfbModule : IModule
     private readonly DelayedCommitBuffer _delayedCommit = new();
     private readonly HampelFilter _hampel = new();
     private readonly RobustHistogram _histogram = new();
+    private readonly AutoGainAdvisor _advisor = new();
+    private readonly GainNudger _nudger = new();
     private readonly Action<double, float> _commitCallback;
 
     private IModuleContext? _ctx;
@@ -27,6 +30,7 @@ public sealed class FfbModule : IModule
     private double _lastAcceptedSampleTime = double.NegativeInfinity;
     private double _lastHistogramSnapshotTime = double.NegativeInfinity;
     private float[] _cachedHistogram60 = new float[60];
+    private long _gatedAfterDrivingStarted;
 
     public FfbModule()
     {
@@ -55,18 +59,18 @@ public sealed class FfbModule : IModule
     public void Start(IModuleContext ctx)
     {
         _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
-        ReloadSettings();
+        ReloadSettings(resetSessionGain: true);
     }
 
     public void OnSettingsChanged()
     {
-        ReloadSettings();
+        ReloadSettings(resetSessionGain: false);
     }
 
     public void OnSessionChanged(SessionInfo session)
     {
         ResetStats();
-        ReloadSettings();
+        ReloadSettings(resetSessionGain: true);
     }
 
     public void OnTick(in TickContext ctx)
@@ -76,13 +80,22 @@ public sealed class FfbModule : IModule
             return;
         }
 
+        var applyNowPressed = false;
         for (var i = 0; i < ctx.Inputs.Count; i++)
         {
             var ev = ctx.Inputs[i];
-            if (ev.Type == LogicalInputEventType.Pressed &&
-                string.Equals(ev.Id, ResetStatsInputId, StringComparison.Ordinal))
+            if (ev.Type != LogicalInputEventType.Pressed)
+            {
+                continue;
+            }
+
+            if (string.Equals(ev.Id, ResetStatsInputId, StringComparison.Ordinal))
             {
                 ResetStats();
+            }
+            else if (string.Equals(ev.Id, ApplyNowInputId, StringComparison.Ordinal))
+            {
+                applyNowPressed = true;
             }
         }
 
@@ -100,6 +113,11 @@ public sealed class FfbModule : IModule
             var gateResult = _sampleGate.Evaluate(in frame, in sample, _settings);
             if (gateResult != SampleGateReason.Accepted)
             {
+                if (_histogram.SampleCount > 0)
+                {
+                    _gatedAfterDrivingStarted++;
+                }
+
                 continue;
             }
 
@@ -119,6 +137,42 @@ public sealed class FfbModule : IModule
         }
 
         _clipMonitor.OnTick(in ctx);
+
+        if (_advisor.TryEvaluate(
+                ctx.Time,
+                _histogram,
+                _gatedAfterDrivingStarted,
+                _delayedCommit.ImpactRejectedCount,
+                _hampel.SpikeRejectedCount,
+                _nudger.CurrentGainPct,
+                _settings,
+                out var newRec) &&
+            newRec is not null)
+        {
+            _nudger.OnRecommendation(newRec);
+            PersistCarStats(newRec.CurrentGainPct, newRec.RecommendedGainPct, _histogram.Percentile(0.99), _histogram.ClipFraction(_settings.ClipThreshold));
+        }
+
+        var nudgeResult = _nudger.Step(ctx.Time, in frame, _clipMonitor.Instant, applyNowPressed, _settings);
+        if (nudgeResult.EmitDirection > 0)
+        {
+            _ctx.Actions.Pulse(GainUpActionId, _settings.NudgePulseMs);
+        }
+        else if (nudgeResult.EmitDirection < 0)
+        {
+            _ctx.Actions.Pulse(GainDownActionId, _settings.NudgePulseMs);
+        }
+
+        if (nudgeResult.CompletedBatch)
+        {
+            var lastP99 = _histogram.Percentile(0.99);
+            var lastClip = _histogram.ClipFraction(_settings.ClipThreshold);
+            var lastRecGain = _advisor.Latest?.RecommendedGainPct;
+
+            // Reset histogram after applying nudge (old samples are no longer valid at the new gain)
+            ResetHistogramPipeline();
+            PersistCarStats(nudgeResult.UpdatedGainPct, lastRecGain, lastP99, lastClip);
+        }
 
         if (ctx.Time - _lastHistogramSnapshotTime >= 0.25 || double.IsNegativeInfinity(_lastHistogramSnapshotTime))
         {
@@ -147,9 +201,10 @@ public sealed class FfbModule : IModule
             _sampleGate.InPitCount,
             _sampleGate.LowSpeedCount,
             _impactDetector.ImpactCount,
-            _settings.CurrentGainPct,
-            Recommendation: null,
-            NudgerState: "Disabled"));
+            _nudger.CurrentGainPct,
+            _advisor.Latest,
+            _nudger.State.ToString(),
+            CanRunCalibrationWizard: frame.Status != GameStatus.Live || frame.InPit));
     }
 
     public void Stop()
@@ -173,7 +228,7 @@ public sealed class FfbModule : IModule
         _histogram.Add(amplitude, dt, _settings.HistogramHalfLifeSec);
     }
 
-    private void ReloadSettings()
+    private void ReloadSettings(bool resetSessionGain)
     {
         if (_ctx is null)
         {
@@ -182,18 +237,52 @@ public sealed class FfbModule : IModule
 
         _settings = _ctx.Settings.Get<FfbSettings>(ModuleId).Clamp();
         _clipMonitor.Configure(_settings.FfbScale, _settings.ClipThreshold);
+        if (resetSessionGain)
+        {
+            _nudger.InitializeGain(_settings.CurrentGainPct);
+        }
+        else
+        {
+            _nudger.SyncExternalGain(_settings.CurrentGainPct);
+        }
+    }
+
+    private void PersistCarStats(float currentGainPct, float? recommendedGainPct, float p99, float clipFrac)
+    {
+        if (_ctx is null)
+        {
+            return;
+        }
+
+        _ctx.SettingsWriter.SetCarValue(ModuleId, "currentGainPct", JsonValue.Create(currentGainPct));
+        if (recommendedGainPct.HasValue)
+        {
+            _ctx.SettingsWriter.SetCarValue(ModuleId, "recommendedGainPct", JsonValue.Create(recommendedGainPct.Value));
+        }
+
+        _ctx.SettingsWriter.SetCarValue(ModuleId, "lastP99", JsonValue.Create(p99));
+        _ctx.SettingsWriter.SetCarValue(ModuleId, "lastClipFrac", JsonValue.Create(clipFrac));
+        _ctx.SettingsWriter.SetCarValue(ModuleId, "updatedUtc", JsonValue.Create(DateTimeOffset.UtcNow.ToString("O")));
+    }
+
+    private void ResetHistogramPipeline()
+    {
+        _impactDetector.Reset();
+        _delayedCommit.Reset();
+        _hampel.Reset();
+        _histogram.Reset();
+        _advisor.Reset();
+        _lastAcceptedSampleTime = double.NegativeInfinity;
+        _lastHistogramSnapshotTime = double.NegativeInfinity;
+        _cachedHistogram60 = new float[60];
+        _gatedAfterDrivingStarted = 0;
     }
 
     private void ResetStats()
     {
         _clipMonitor.Reset();
         _sampleGate.Reset();
-        _impactDetector.Reset();
-        _delayedCommit.Reset();
-        _hampel.Reset();
-        _histogram.Reset();
-        _lastAcceptedSampleTime = double.NegativeInfinity;
-        _lastHistogramSnapshotTime = double.NegativeInfinity;
-        _cachedHistogram60 = new float[60];
+        ResetHistogramPipeline();
+        _nudger.Reset();
     }
 }

@@ -31,3 +31,8 @@
 ## M14 — FFB Clipping Monitor & Outlier Pipeline
 - [ ] In-game: drive a lap with a deliberate wall tap / kerb slam and confirm the impact is flagged and excluded from the filtered histogram.
 - [ ] In-game: confirm the live clipping bar and clip % match what you feel in high-load corners.
+
+## M15 — FFB Auto-Gain Advisor, Semi-Auto Nudger & Calibration Wizard
+- [ ] In-game: run the FFB Calibration Wizard in the pit lane to calibrate `stepPctPerPress` and confirm `signalIsPostGain` in `docs/acevo/FIELD_VERIFICATION.md`.
+- [ ] In-game: drive 3 laps on a new car and confirm the gain recommendation stabilizes within ±2 %.
+- [ ] In-game: enable the semi-automatic nudger in the pit lane and verify the hotkey nudges update in-game FFB gain to match the app's tracked value.

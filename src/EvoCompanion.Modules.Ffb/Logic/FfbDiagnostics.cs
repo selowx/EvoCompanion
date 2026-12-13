@@ -22,4 +22,5 @@ public sealed record FfbDiagnostics(
     long ImpactCount,
     float CurrentGainPct,
     GainRecommendation? Recommendation,
-    string NudgerState);
+    string NudgerState,
+    bool CanRunCalibrationWizard = true);
