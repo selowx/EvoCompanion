@@ -1,6 +1,7 @@
 <Window x:Class="EvoCompanion.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:EvoCompanion.App.Shell"
         Title="EvoCompanion"
         Height="720"
         Width="1080"
@@ -237,6 +238,10 @@
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Setup Guide">
+                <shell:FirstRunWizardView DataContext="{Binding FirstRunWizard}" />
             </TabItem>
 
             <TabItem Header="Log">

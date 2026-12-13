@@ -6,4 +6,5 @@ obj/
 *.jsonl
 TestResults/
 publish/
+artifacts/
 lib/vjoy/*.dll

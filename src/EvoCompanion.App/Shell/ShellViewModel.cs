@@ -27,6 +27,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         _app = app ?? throw new ArgumentNullException(nameof(app));
         _overlayManager = new OverlayManager(_app);
+        FirstRunWizard = new FirstRunWizardViewModel(_app, msg => NotificationBanner = msg);
 
         _selectedTelemetrySource = _app.AppSettings.TelemetrySource;
         _selectedMockScenario = _app.AppSettings.MockScenario;
@@ -56,6 +57,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public TelemetrySourceKind[] TelemetrySources { get; }
     public IReadOnlyList<string> MockScenarios { get; }
+    public FirstRunWizardViewModel FirstRunWizard { get; }
     public ObservableCollection<BindingRowViewModel> InputBindingRows { get; } = [];
     public ObservableCollection<ActionBindingRowViewModel> ActionBindingRows { get; } = [];
     public ObservableCollection<ModuleTabItem> ModuleTabs { get; } = [];

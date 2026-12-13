@@ -42,3 +42,7 @@
 - [ ] Confirm mouse clicks pass directly through overlays and AC EVO never loses focus while overlays update at 30 Hz.
 - [ ] Confirm overlay windows produce no Taskbar or Alt-Tab entries.
 - [ ] Confirm Edit Layout mode is refused (and auto-exits) whenever the game is Live.
+
+## M17 — Packaging & Clean Profile Check
+- [ ] Run `./build/publish.ps1` and verify `artifacts/EvoCompanion-win-x64.zip` launches cleanly on a fresh Windows user profile.
+- [ ] Full consolidated in-game validation checklist is available in `docs/LIVE_VALIDATION.md`.
