@@ -21,3 +21,9 @@
 - [ ] In-game paddle car (Sport): confirm natural upshifts, braking downshifts, and kickdown overtakes.
 - [ ] Press physical paddle -> confirm TCU enters `ManualTemp`, and returns to `Auto` after 8 s when not cornering/braking.
 - [ ] (If H-shifter attached) Test Auto-Yield and PRND selector modes, and verify in `FIELD_VERIFICATION.md` whether AC EVO accepts sequential input while an H-shifter is configured.
+
+## M13 — Auto Turn Indicator (Blinker) Canceller
+- [ ] In-game: a 90° junction turn cancels the active indicator automatically on unwind.
+- [ ] In-game: a motorway lane change does not cancel with Comfort off, or cancels after 3 s with Comfort on above 50 km/h.
+- [ ] In-game: hazard lights are never cancelled.
+- [ ] In-game: rapid Left → Right switching never leaves an indicator stuck on.
