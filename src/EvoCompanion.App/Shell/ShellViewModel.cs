@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,12 +11,20 @@ using EvoCompanion.Core.Actions;
 using EvoCompanion.Core.Config;
 using EvoCompanion.Core.Input;
 using EvoCompanion.Core.Modules;
+using EvoCompanion.Core.Telemetry;
 using EvoCompanion.Telemetry.Mock.Scenarios;
 
 namespace EvoCompanion.App.Shell;
 
 public sealed partial class ShellViewModel : ObservableObject, IDisposable
 {
+    private static readonly SolidColorBrush LiveGreenBrush = new(Color.FromRgb(0x3B, 0xD6, 0x71));
+    private static readonly SolidColorBrush WarnAmberBrush = new(Color.FromRgb(0xF5, 0xA6, 0x23));
+    private static readonly SolidColorBrush DangerRedBrush = new(Color.FromRgb(0xE1, 0x06, 0x00));
+    private static readonly SolidColorBrush MutedSlateBrush = new(Color.FromRgb(0x73, 0x7D, 0x8F));
+    private static readonly SolidColorBrush NeutralBtnBrush = new(Color.FromRgb(0x1A, 0x1F, 0x29));
+    private static readonly SolidColorBrush NeutralBorderBrush = new(Color.FromRgb(0x2C, 0x32, 0x40));
+
     private readonly Bootstrapper _app;
     private readonly OverlayManager _overlayManager;
     private readonly DispatcherTimer _refreshTimer;
@@ -42,6 +52,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         BuildBindingRows();
         BuildModuleTabs();
         BuildOverlayRows();
+        ApplyBindingsFilter();
 
         _app.InputService.EscapePressed += OnGlobalEscapePressed;
 
@@ -64,8 +75,46 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public FirstRunWizardViewModel FirstRunWizard { get; }
     public ObservableCollection<BindingRowViewModel> InputBindingRows { get; } = [];
     public ObservableCollection<ActionBindingRowViewModel> ActionBindingRows { get; } = [];
+    public ObservableCollection<BindingRowViewModel> FilteredInputBindingRows { get; } = [];
+    public ObservableCollection<ActionBindingRowViewModel> FilteredActionBindingRows { get; } = [];
     public ObservableCollection<ModuleTabItem> ModuleTabs { get; } = [];
     public ObservableCollection<OverlayRowViewModel> OverlayRows { get; } = [];
+
+    public ModuleTabItem? TcuModuleItem { get; private set; }
+    public ModuleTabItem? BlinkerModuleItem { get; private set; }
+    public ModuleTabItem? FfbModuleItem { get; private set; }
+
+    // Navigation & sub-views
+    [ObservableProperty] private string _selectedNav = "dashboard";
+    [ObservableProperty] private bool _isModuleSettingsView = true;
+    [ObservableProperty] private string _selectedBindingsFilter = "Essentials";
+
+    public bool IsDashboardSelected => SelectedNav == "dashboard";
+    public bool IsTelemetrySelected => SelectedNav == "telemetry";
+    public bool IsTcuSelected => SelectedNav == "tcu";
+    public bool IsBlinkerSelected => SelectedNav == "blinker";
+    public bool IsFfbSelected => SelectedNav == "ffb";
+    public bool IsBindingsSelected => SelectedNav == "bindings";
+    public bool IsOverlaysSelected => SelectedNav == "overlays";
+    public bool IsSetupSelected => SelectedNav == "setup";
+    public bool IsModuleDiagnosticsView => !IsModuleSettingsView;
+
+    public bool IsFilterEssentials => SelectedBindingsFilter == "Essentials";
+    public bool IsFilterTcu => SelectedBindingsFilter == "TCU";
+    public bool IsFilterBlinker => SelectedBindingsFilter == "Blinker";
+    public bool IsFilterFfb => SelectedBindingsFilter == "FFB";
+    public bool IsFilterHShifter => SelectedBindingsFilter == "H-Shifter";
+    public bool IsFilterCore => SelectedBindingsFilter == "Core";
+    public bool IsFilterAll => SelectedBindingsFilter == "All";
+
+    // Persistent Top Bar state
+    [ObservableProperty] private string _connectionBadgeText = "WAITING";
+    [ObservableProperty] private Brush _connectionBadgeBrush = MutedSlateBrush;
+    [ObservableProperty] private bool _killSwitchEngaged;
+    [ObservableProperty] private string _killSwitchButtonText = "Kill Switch";
+    [ObservableProperty] private Brush _killSwitchButtonBg = NeutralBtnBrush;
+    [ObservableProperty] private Brush _killSwitchButtonBorder = NeutralBorderBrush;
+    [ObservableProperty] private string _configDirPath = string.Empty;
 
     [ObservableProperty] private bool _hideOverlaysWhenGameNotRunning = true;
     [ObservableProperty] private bool _editOverlayLayoutMode;
@@ -77,7 +126,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     // Dashboard properties
     [ObservableProperty] private string _sourceStatus = "Waiting";
     [ObservableProperty] private string _gameStatusText = "NotRunning";
-    [ObservableProperty] private string _currentCar = "(none)";
+    [ObservableProperty] private string _currentCar = "No active car";
     [ObservableProperty] private string _tickStats = "0.0 Hz / 0.00 ms";
     [ObservableProperty] private long _droppedActions;
     [ObservableProperty] private string _vJoyStatus = "Checking...";
@@ -85,19 +134,112 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _killSwitchStatus = "Disengaged";
     [ObservableProperty] private string _notificationBanner = string.Empty;
 
-    // Telemetry page properties
+    public bool HasNotification => !string.IsNullOrWhiteSpace(NotificationBanner);
+
+    // Telemetry page properties (visual bars + tabular numerals)
     [ObservableProperty] private string _gearText = "N";
     [ObservableProperty] private string _rpmText = "0 / 0";
-    [ObservableProperty] private string _speedText = "0.0 km/h";
+    [ObservableProperty] private double _rpmPercent;
+    [ObservableProperty] private string _speedText = "0.0";
+    [ObservableProperty] private double _throttlePercent;
+    [ObservableProperty] private double _brakePercent;
+    [ObservableProperty] private double _clutchPercent;
+    [ObservableProperty] private string _throttlePctText = "0%";
+    [ObservableProperty] private string _brakePctText = "0%";
+    [ObservableProperty] private string _clutchPctText = "0%";
+    [ObservableProperty] private double _steerBarPercent = 50.0;
+    [ObservableProperty] private string _steerAngleText = "0.0°";
+    [ObservableProperty] private string _latGText = "0.00 g";
+    [ObservableProperty] private string _longGText = "0.00 g";
+    [ObservableProperty] private double _ffbPercent;
     [ObservableProperty] private string _pedalsText = "Thr 0.00 | Brk 0.00 | Clt 0.00";
     [ObservableProperty] private string _steerGText = "Steer 0.0 deg | LatG 0.00 | LongG 0.00";
     [ObservableProperty] private string _ffbText = "0.000";
     [ObservableProperty] private string _flagsText = "ABS=False TC=False Pit=False Fresh=False";
-    [ObservableProperty] private string _indicatorsText = "n/a";
-    [ObservableProperty] private string _driveModeText = "n/a";
+    [ObservableProperty] private string _indicatorsText = "Off";
+    [ObservableProperty] private string _driveModeText = "—";
 
     // Log page
     [ObservableProperty] private string _logText = string.Empty;
+
+    partial void OnNotificationBannerChanged(string value) => OnPropertyChanged(nameof(HasNotification));
+
+    partial void OnSelectedNavChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsDashboardSelected));
+        OnPropertyChanged(nameof(IsTelemetrySelected));
+        OnPropertyChanged(nameof(IsTcuSelected));
+        OnPropertyChanged(nameof(IsBlinkerSelected));
+        OnPropertyChanged(nameof(IsFfbSelected));
+        OnPropertyChanged(nameof(IsBindingsSelected));
+        OnPropertyChanged(nameof(IsOverlaysSelected));
+        OnPropertyChanged(nameof(IsSetupSelected));
+    }
+
+    partial void OnIsModuleSettingsViewChanged(bool value) => OnPropertyChanged(nameof(IsModuleDiagnosticsView));
+
+    partial void OnSelectedBindingsFilterChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsFilterEssentials));
+        OnPropertyChanged(nameof(IsFilterTcu));
+        OnPropertyChanged(nameof(IsFilterBlinker));
+        OnPropertyChanged(nameof(IsFilterFfb));
+        OnPropertyChanged(nameof(IsFilterHShifter));
+        OnPropertyChanged(nameof(IsFilterCore));
+        OnPropertyChanged(nameof(IsFilterAll));
+        ApplyBindingsFilter();
+    }
+
+    [RelayCommand]
+    private void SelectNav(string page)
+    {
+        if (!string.IsNullOrWhiteSpace(page))
+        {
+            SelectedNav = page;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectModuleSubView(string subView)
+    {
+        IsModuleSettingsView = !string.Equals(subView, "diagnostics", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [RelayCommand]
+    private void SelectBindingsFilter(string filter)
+    {
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            SelectedBindingsFilter = filter;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenConfigFolder()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", _app.ConfigStore.RootDir) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            NotificationBanner = $"Could not open config folder: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void CopyLog()
+    {
+        try
+        {
+            Clipboard.SetText(LogText ?? string.Empty);
+            NotificationBanner = "Copied diagnostic log to clipboard.";
+        }
+        catch (Exception ex)
+        {
+            NotificationBanner = $"Could not copy log: {ex.Message}";
+        }
+    }
 
     partial void OnMasterEnabledChanged(bool value)
     {
@@ -189,11 +331,35 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         SourceStatus = $"{_app.TelemetryService.SourceName} — {_app.TelemetryService.State}";
         GameStatusText = frame.IsFresh ? $"{frame.Status} (Fresh)" : $"{frame.Status} (Stale)";
-        CurrentCar = session is null ? "(none)" : $"{session.CarDisplayName} [{session.CarId}]";
-        TickStats = $"{_app.ModuleThreadService.ActualHz:F1} Hz / max {_app.ModuleThreadService.MaxTickMs:F2} ms";
+        CurrentCar = session is null ? "No active car" : session.CarDisplayName;
+        ConfigDirPath = _app.ConfigStore.RootDir;
+        TickStats = $"{_app.ModuleThreadService.ActualHz:F1} Hz · max {_app.ModuleThreadService.MaxTickMs:F2} ms";
         DroppedActions = _app.DispatcherService.DroppedCount;
-        VJoyStatus = _app.DispatcherService.IsVJoyAvailable ? "Available" : "Unavailable (optional)";
-        KillSwitchStatus = _app.DispatcherService.KillSwitchEngaged ? "ENGAGED (All Released)" : "Disengaged";
+        VJoyStatus = _app.DispatcherService.IsVJoyAvailable ? "Available" : "Not Installed (optional)";
+
+        var ks = _app.DispatcherService.KillSwitchEngaged;
+        KillSwitchEngaged = ks;
+        KillSwitchStatus = ks ? "ENGAGED (All Released)" : "Disengaged";
+        KillSwitchButtonText = ks ? "KILL SWITCH ACTIVE" : "Kill Switch";
+        KillSwitchButtonBg = ks ? DangerRedBrush : NeutralBtnBrush;
+        KillSwitchButtonBorder = ks ? DangerRedBrush : NeutralBorderBrush;
+
+        if (frame.Status == GameStatus.Live && frame.IsFresh)
+        {
+            ConnectionBadgeText = "AC EVO LIVE";
+            ConnectionBadgeBrush = LiveGreenBrush;
+        }
+        else if (frame.Status is GameStatus.Paused or GameStatus.Menu or GameStatus.Replay)
+        {
+            ConnectionBadgeText = frame.Status.ToString().ToUpperInvariant();
+            ConnectionBadgeBrush = WarnAmberBrush;
+        }
+        else
+        {
+            ConnectionBadgeText = _app.TelemetryService.State == TelemetrySourceState.Connected ? "CONNECTED" : "WAITING";
+            ConnectionBadgeBrush = MutedSlateBrush;
+        }
+
         if (MasterEnabled != _app.DispatcherService.MasterEnabled)
         {
             MasterEnabled = _app.DispatcherService.MasterEnabled;
@@ -206,16 +372,28 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             _ => frame.Gear.ToString(CultureInfo.InvariantCulture)
         };
         RpmText = $"{frame.Rpm:F0} / {frame.MaxRpm:F0}";
-        SpeedText = $"{frame.SpeedKmh:F1} km/h";
+        RpmPercent = frame.MaxRpm > 1f ? Math.Clamp((frame.Rpm / frame.MaxRpm) * 100.0, 0.0, 100.0) : 0.0;
+        SpeedText = $"{frame.SpeedKmh:F1}";
+        ThrottlePercent = Math.Clamp(frame.Throttle * 100.0, 0.0, 100.0);
+        BrakePercent = Math.Clamp(frame.Brake * 100.0, 0.0, 100.0);
+        ClutchPercent = Math.Clamp(frame.Clutch * 100.0, 0.0, 100.0);
+        ThrottlePctText = $"{ThrottlePercent:F0}%";
+        BrakePctText = $"{BrakePercent:F0}%";
+        ClutchPctText = $"{ClutchPercent:F0}%";
+        SteerBarPercent = Math.Clamp((frame.SteerNormalized + 1.0) * 50.0, 0.0, 100.0);
+        SteerAngleText = frame.SteerDegrees.HasValue ? $"{frame.SteerDegrees.Value:+0.0;-0.0;0.0}°" : $"{frame.SteerNormalized:+0.00;-0.00;0.00}";
+        LatGText = $"{frame.LatG:+0.00;-0.00;0.00} g";
+        LongGText = $"{frame.LongG:+0.00;-0.00;0.00} g";
+        FfbPercent = Math.Clamp(MathF.Abs(frame.FinalFf) * 100.0, 0.0, 100.0);
         PedalsText = $"Thr {frame.Throttle:F2} | Brk {frame.Brake:F2} | Clt {frame.Clutch:F2}";
         var steerStr = frame.SteerDegrees.HasValue ? $"{frame.SteerDegrees.Value:F1} deg" : $"{frame.SteerNormalized:F2} norm";
         SteerGText = $"Steer {steerStr} | LatG {frame.LatG:F2} | LongG {frame.LongG:F2}";
         FfbText = $"{frame.FinalFf:F3}";
-        FlagsText = $"ABS={frame.AbsActive} TC={frame.TcActive} Pit={frame.InPit} Fresh={frame.IsFresh}";
+        FlagsText = $"ABS={(frame.AbsActive ? "ON" : "Off")}  ·  TC={(frame.TcActive ? "ON" : "Off")}  ·  Pit={(frame.InPit ? "Yes" : "No")}  ·  Fresh={(frame.IsFresh ? "Yes" : "No")}";
         IndicatorsText = frame.Indicators?.ToString() ?? "Not exposed";
         DriveModeText = !string.IsNullOrWhiteSpace(frame.PerformanceModeName)
-            ? $"{frame.PerformanceModeName} (idx {frame.PerformanceModeIndex}/{frame.PerformanceModeMax})"
-            : "n/a";
+            ? $"{frame.PerformanceModeName} ({frame.PerformanceModeIndex}/{frame.PerformanceModeMax})"
+            : "—";
 
         _notifBuffer.Clear();
         if (_app.DiagnosticsHub.DrainNotifications(_notifBuffer) > 0)
@@ -433,12 +611,67 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         ModuleTabs.Clear();
         foreach (var factory in _app.UiFactories)
         {
-            ModuleTabs.Add(new ModuleTabItem(
+            var item = new ModuleTabItem(
                 factory.ModuleId,
                 factory.ModuleId.ToUpperInvariant(),
                 factory.CreateSettingsView(_app.UiContext),
-                factory.CreateDiagnosticsView(_app.UiContext)));
+                factory.CreateDiagnosticsView(_app.UiContext));
+            ModuleTabs.Add(item);
+
+            if (string.Equals(factory.ModuleId, "tcu", StringComparison.OrdinalIgnoreCase))
+            {
+                TcuModuleItem = item;
+            }
+            else if (string.Equals(factory.ModuleId, "blinker", StringComparison.OrdinalIgnoreCase))
+            {
+                BlinkerModuleItem = item;
+            }
+            else if (string.Equals(factory.ModuleId, "ffb", StringComparison.OrdinalIgnoreCase))
+            {
+                FfbModuleItem = item;
+            }
         }
+    }
+
+    private void ApplyBindingsFilter()
+    {
+        FilteredInputBindingRows.Clear();
+        foreach (var row in InputBindingRows)
+        {
+            if (MatchesBindingsFilter(row.ModuleGroup, row.InputId))
+            {
+                FilteredInputBindingRows.Add(row);
+            }
+        }
+
+        FilteredActionBindingRows.Clear();
+        foreach (var row in ActionBindingRows)
+        {
+            if (MatchesBindingsFilter(row.ModuleGroup, row.ActionId))
+            {
+                FilteredActionBindingRows.Add(row);
+            }
+        }
+    }
+
+    private bool MatchesBindingsFilter(string group, string id)
+    {
+        var isHShifter = id.StartsWith("tcu.gate_", StringComparison.Ordinal) ||
+            id.StartsWith("tcu.slot_", StringComparison.Ordinal) ||
+            string.Equals(id, "tcu.clutch_axis", StringComparison.Ordinal);
+
+        return SelectedBindingsFilter switch
+        {
+            "All" => true,
+            "H-Shifter" => isHShifter,
+            "Core" => string.Equals(group, "core", StringComparison.OrdinalIgnoreCase),
+            "TCU" => string.Equals(group, "tcu", StringComparison.OrdinalIgnoreCase) && !isHShifter,
+            "Blinker" => string.Equals(group, "blinker", StringComparison.OrdinalIgnoreCase),
+            "FFB" => string.Equals(group, "ffb", StringComparison.OrdinalIgnoreCase),
+            _ => !isHShifter &&
+                 !string.Equals(id, "blinker.resync", StringComparison.Ordinal) &&
+                 !string.Equals(id, "blinker.steer_axis", StringComparison.Ordinal)
+        };
     }
 
     private void BuildOverlayRows()
@@ -451,10 +684,13 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 widget.Id,
                 widget.DisplayName,
                 layout,
-                row =>
+                (row, announce) =>
                 {
                     _overlayManager.UpdateWidgetLayout(row.WidgetId, row.ToLayout());
-                    NotificationBanner = $"Updated overlay '{row.DisplayName}'.";
+                    if (announce)
+                    {
+                        NotificationBanner = $"Updated overlay '{row.DisplayName}'.";
+                    }
                 }));
         }
     }

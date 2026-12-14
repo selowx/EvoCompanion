@@ -1,5 +1,7 @@
 GetWindowLong
 SetWindowLong
 GetKeyNameText
+DwmSetWindowAttribute
+DWMWINDOWATTRIBUTE
 WINDOW_LONG_PTR_INDEX
 WINDOW_EX_STYLE

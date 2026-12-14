@@ -2,36 +2,44 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:scott="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF">
-    <Grid Margin="12">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <DockPanel Margin="20,16">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <!-- Live High-Rate Meter Card -->
+            <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,12" Margin="0,0,0,10">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding NudgerStateText, StringFormat='Nudger: {0}'}" FontSize="11.5" Foreground="#8B94A6" />
+                        <TextBlock Text="333 HZ LIVE CLIPPING METER" FontSize="10.5" FontWeight="Bold" Foreground="#737D8F" />
+                    </DockPanel>
+                    <Grid Height="20">
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding InstantPercent}"
+                                     Foreground="{Binding InstantBarBrush}" Background="#1D222D" BorderThickness="0" />
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding PeakHoldPercent}"
+                                     Foreground="#AAFFFFFF" Background="Transparent" BorderThickness="0" Height="3" VerticalAlignment="Top" />
+                    </Grid>
+                    <DockPanel Margin="0,7,0,0">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding RecommendationText}" FontFamily="Cascadia Mono, Consolas" FontSize="12" FontWeight="SemiBold" Foreground="#38BDF8" />
+                        <TextBlock Text="{Binding MeterSummaryText}" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" FontWeight="SemiBold" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
 
-        <TextBlock Grid.Row="0" Text="FFB Clipping &amp; Outlier-Filtered Histogram" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
-
-        <Border Grid.Row="1" Background="#181A20" CornerRadius="6" Padding="10" Margin="0,0,0,10">
-            <StackPanel>
-                <Grid Height="22">
-                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding InstantPercent}"
-                                 Foreground="{Binding InstantBarBrush}" Background="#2B2F3A" BorderThickness="0" />
-                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding PeakHoldPercent}"
-                                 Foreground="#55FFFFFF" Background="Transparent" BorderThickness="0" Height="4" VerticalAlignment="Top" />
-                </Grid>
-                <TextBlock Text="{Binding MeterSummaryText}" Foreground="White" FontWeight="SemiBold" Margin="0,6,0,0" />
-            </StackPanel>
-        </Border>
-
-        <StackPanel Grid.Row="2" Margin="0,0,0,10">
-            <TextBlock Text="{Binding ClipStatsText}" FontWeight="SemiBold" Margin="0,2" />
-            <TextBlock Text="{Binding PercentilesText}" Margin="0,2" />
-            <TextBlock Text="{Binding AcceptedText}" Margin="0,2" />
-            <TextBlock Text="{Binding RejectedText}" Foreground="#9AA4B2" Margin="0,2" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding RecommendationText}" FontWeight="SemiBold" Foreground="#8BE9FD" Margin="0,4,0,0" />
+            <!-- Stats Summary Card -->
+            <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,10">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,4">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding PercentilesText}" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="#ECEFF4" />
+                        <TextBlock Text="{Binding ClipStatsText}" FontFamily="Cascadia Mono, Consolas" FontSize="12" FontWeight="SemiBold" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding AcceptedText}" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Foreground="#A3ACB9" Margin="0,1" />
+                    <TextBlock Text="{Binding RejectedText}" FontFamily="Cascadia Mono, Consolas" FontSize="11" Foreground="#737D8F" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
         </StackPanel>
 
-        <scott:WpfPlot Grid.Row="3" x:Name="HistogramPlot" MinHeight="220" />
-    </Grid>
+        <!-- Dark-Themed ScottPlot Histogram -->
+        <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="6">
+            <scott:WpfPlot x:Name="HistogramPlot" MinHeight="240" />
+        </Border>
+    </DockPanel>
 </UserControl>

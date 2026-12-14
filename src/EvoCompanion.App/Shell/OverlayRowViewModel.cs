@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EvoCompanion.Core.Config;
@@ -6,13 +7,13 @@ namespace EvoCompanion.App.Shell;
 
 public sealed partial class OverlayRowViewModel : ObservableObject
 {
-    private readonly Action<OverlayRowViewModel> _onApply;
+    private readonly Action<OverlayRowViewModel, bool> _onApply;
 
     public OverlayRowViewModel(
         string widgetId,
         string displayName,
         OverlayWidgetLayout layout,
-        Action<OverlayRowViewModel> onApply)
+        Action<OverlayRowViewModel, bool> onApply)
     {
         WidgetId = widgetId;
         DisplayName = displayName;
@@ -37,10 +38,25 @@ public sealed partial class OverlayRowViewModel : ObservableObject
     [ObservableProperty] private double _opacity;
     [ObservableProperty] private double _scale;
 
-    partial void OnEnabledChanged(bool value) => _onApply(this);
+    public string OpacityDisplay => string.Create(CultureInfo.InvariantCulture, $"{Opacity * 100.0:F0}%");
+    public string ScaleDisplay => string.Create(CultureInfo.InvariantCulture, $"{Scale:F2}x");
+
+    partial void OnEnabledChanged(bool value) => _onApply(this, false);
+
+    partial void OnOpacityChanged(double value)
+    {
+        OnPropertyChanged(nameof(OpacityDisplay));
+        _onApply(this, false);
+    }
+
+    partial void OnScaleChanged(double value)
+    {
+        OnPropertyChanged(nameof(ScaleDisplay));
+        _onApply(this, false);
+    }
 
     [RelayCommand]
-    private void Apply() => _onApply(this);
+    private void Apply() => _onApply(this, true);
 
     public OverlayWidgetLayout ToLayout() => new()
     {

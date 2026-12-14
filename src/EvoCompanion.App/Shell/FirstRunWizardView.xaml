@@ -3,13 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="16">
-            <TextBlock Text="EvoCompanion Setup &amp; First-Run Guide" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,6" />
-            <TextBlock Text="Read-only shared memory telemetry, passive DirectInput reading (never touches wheelbase FFB), and non-focus-stealing overlays."
-                       Foreground="#9AA4B2" TextWrapping="Wrap" Margin="0,0,0,14" />
+            <TextBlock Text="Quick Setup &amp; Hardware Check" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,3" />
+            <TextBlock Text="Strictly read-only shared memory telemetry, passive DirectInput reading, and click-through overlays."
+                       Foreground="#737D8F" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14" />
 
-            <Border Background="#232834" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+            <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,12" Margin="0,0,0,10">
                 <StackPanel>
-                    <TextBlock Text="1. Choose Telemetry Source" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <TextBlock Text="1 · TELEMETRY SOURCE" FontSize="10.5" FontWeight="Bold" Foreground="#737D8F" Margin="0,0,0,8" />
                     <StackPanel Orientation="Horizontal">
                         <ComboBox Width="160"
                                   ItemsSource="{Binding TelemetrySources}"
@@ -17,47 +17,48 @@
                                   Margin="0,0,8,0" />
                         <Button Content="Apply Source" Command="{Binding ApplyTelemetrySourceCommand}" Padding="12,4" />
                     </StackPanel>
-                    <TextBlock Text="Use 'AcEvo' for live driving (safe to start before or after AC EVO), or 'Mock' to test modules without the game."
-                               Foreground="#9AA4B2" Margin="0,6,0,0" TextWrapping="Wrap" />
+                    <TextBlock Text="Select AcEvo for live driving (safe to launch before or after the game) or Mock for offline testing."
+                               Foreground="#A3ACB9" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
-            <Border Background="#232834" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+            <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,12" Margin="0,0,0,10">
                 <StackPanel>
-                    <DockPanel Margin="0,0,0,6">
+                    <DockPanel Margin="0,0,0,8">
                         <Button DockPanel.Dock="Right" Content="Rescan Devices" Command="{Binding RefreshHardwareDetectionCommand}" Padding="10,3" />
-                        <TextBlock Text="2. Detected Hardware &amp; vJoy Status" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="2 · DETECTED HARDWARE &amp; VJOY" FontSize="10.5" FontWeight="Bold" Foreground="#737D8F" VerticalAlignment="Center" />
                     </DockPanel>
-                    <TextBlock Text="{Binding VJoySummary}" Foreground="#FFD166" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <TextBlock Text="{Binding VJoySummary}" Foreground="#F5A623" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6" />
                     <ItemsControl ItemsSource="{Binding DetectedDevices}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding}" Margin="4,2" Foreground="#E8ECF2" />
+                                <TextBlock Text="{Binding}" Margin="2,2" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="#ECEFF4" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
             </Border>
 
-            <Border Background="#232834" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+            <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,12" Margin="0,0,0,10">
                 <StackPanel>
-                    <TextBlock Text="3. Guided Bindings Checklist (open the Bindings tab)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
-                    <TextBlock Text="• Core safety: bind 'core.kill_switch' to an easy-to-reach wheel button or key." Margin="0,2" TextWrapping="Wrap" />
-                    <TextBlock Text="• TCU Autoshifter: bind 'tcu.paddle_up' / 'tcu.paddle_down' (passive observation — keep bound in AC EVO too), and bind output actions 'tcu.shift_up' / 'tcu.shift_down' to AC EVO's shift keys or vJoy buttons." Margin="0,2" TextWrapping="Wrap" />
-                    <TextBlock Text="• Blinker Canceller: AC EVO exposes live indicator telemetry natively! Bind output actions 'blinker.cancel_left' and 'blinker.cancel_right' to the same keys as AC EVO's left/right turn signals." Margin="0,2" TextWrapping="Wrap" />
-                    <TextBlock Text="• FFB Helpers: bind 'ffb.gain_up' / 'ffb.gain_down' to AC EVO's FFB gain +/- hotkeys if you want to use the optional semi-automatic nudger (off by default)." Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="3 · ESSENTIAL BINDINGS CHECKLIST" FontSize="10.5" FontWeight="Bold" Foreground="#737D8F" Margin="0,0,0,8" />
+                    <TextBlock Text="• Safety: Bind core.kill_switch to a quick wheel button or key." FontSize="12" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="• TCU Shifter: Bind tcu.paddle_up / tcu.paddle_down (keep paddles bound in AC EVO too), and bind output tcu.shift_up / tcu.shift_down to AC EVO's shift keys or vJoy buttons." FontSize="12" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="• Turn Blinker: AC EVO exposes live indicator telemetry. Bind output blinker.cancel_left / blinker.cancel_right to your AC EVO indicator keys." FontSize="12" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="• FFB Helpers: Optional — bind ffb.gain_up / ffb.gain_down to AC EVO's FFB +/- keys if using the semi-automatic nudger." FontSize="12" Margin="0,2" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
-            <Border Background="#2D241E" BorderBrush="#FFB86C" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+            <Border Background="#1A1512" BorderBrush="#F5A623" BorderThickness="1" CornerRadius="3" Padding="14,12" Margin="0,0,0,10">
                 <StackPanel>
-                    <TextBlock Text="4. Important In-Game Reminders" FontSize="14" FontWeight="SemiBold" Foreground="#FFD166" Margin="0,0,0,6" />
-                    <TextBlock Text="• H-Pattern Direct-Slot Mode: Enable AC EVO's built-in Auto-Clutch assist when using TCU Direct-Slot output on H-pattern manual cars." Margin="0,2" TextWrapping="Wrap" />
-                    <TextBlock Text="• Click-Through Overlays: Run Assetto Corsa EVO in Borderless or Windowed display mode so overlays stay visible without stealing focus." Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="4 · IN-GAME REMINDERS" FontSize="10.5" FontWeight="Bold" Foreground="#F5A623" Margin="0,0,0,6" />
+                    <TextBlock Text="• Disable AC EVO's native Automatic Gearbox assist when using EvoCompanion TCU." FontSize="12" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="• Enable AC EVO Auto-Clutch when using Direct-Slot mode on H-pattern manual cars." FontSize="12" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="• Run AC EVO in Borderless or Windowed mode so click-through overlays stay visible." FontSize="12" Margin="0,2" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="{Binding WizardStatus}" Foreground="#50FA7B" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding WizardStatus}" Foreground="#3BD671" FontWeight="SemiBold" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>
