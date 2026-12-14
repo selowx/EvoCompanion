@@ -1,0 +1,44 @@
+name: Bug Report
+description: Report a bug or unexpected behavior with TCU, Turn Blinker, FFB Helpers, or Overlays.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Area
+      options:
+        - TCU Autoshifter
+        - Turn Blinker Canceller
+        - FFB Helpers
+        - HUD Overlays
+        - Bindings / Hardware Input
+        - Telemetry / AC EVO Connection
+        - UI / Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: EvoCompanion & AC EVO Version
+      placeholder: "e.g. EvoCompanion v0.1.0, AC EVO Early Access v0.x"
+    validations:
+      required: true
+  - type: input
+    id: vehicle
+    attributes:
+      label: Vehicle Name (if applicable)
+      placeholder: "e.g. Audi RS 6 Avant, Ferrari 296 GT3"
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly and steps to reproduce it.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostic Log (optional)
+      description: Use Setup & Logs -> Logs -> Copy Log inside EvoCompanion and paste relevant lines here.
+      render: text

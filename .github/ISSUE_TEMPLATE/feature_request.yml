@@ -1,0 +1,17 @@
+name: Feature Request
+description: Suggest a new module, vehicle tuning improvement, or UI/overlay feature.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Summary
+      description: What problem does this solve or what capability would you like added?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Proposed Behavior / Details
+      description: Any details, sim-racing references, or edge cases to consider.
