@@ -36,3 +36,4 @@
 - v0.1.0 GitHub Release & Pages Prep: Removed stale internal planning docs (docs/PLAN.md, docs/PENDING_MANUAL_CHECKS.md), added MIT LICENSE, .gitattributes, CONTRIBUTING.md, GitHub issue templates, CI/Release/Pages GitHub Actions workflows, refreshed README.md, and built the Motorsport Carbon GitHub Pages website in website/ (243/243 tests passed).
 - Repo Cleanup: Removed standalone website/ and GitHub Pages workflow to keep the repository lean (README.md + automated CI and Releases).
 - Docs Alignment: Added docs/assets/logo.svg and aligned README.md structure (centered logo header, for-the-badge pills, Features table, Mermaid architecture diagram, Repository Structure tree, Development & Build) with selowx/BeamNG.ModManager house style.
+- Release Workflow Fix: Marked non-suffixed version tags (e.g. v0.1.0) as full Latest releases instead of prereleases so they appear directly in the GitHub Releases sidebar.
