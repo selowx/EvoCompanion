@@ -29,7 +29,6 @@ jobs:
         with:
           name: "${{ github.ref_name }} — EvoCompanion"
           generate_release_notes: true
-          make_latest: ${{ !contains(github.ref_name, '-') }}
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             artifacts/EvoCompanion-win-x64.zip
