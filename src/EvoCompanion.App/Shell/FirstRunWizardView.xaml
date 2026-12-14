@@ -1,34 +1,142 @@
 <UserControl x:Class="EvoCompanion.App.Shell.FirstRunWizardView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="20,16">
+            <!-- 1. TCU AUTOSHIFTER -->
             <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,12">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
-                        <Button DockPanel.Dock="Right" Content="Rescan" Command="{Binding RefreshHardwareDetectionCommand}" Padding="10,3" />
-                        <TextBlock Text="HARDWARE &amp; VJOY" Style="{StaticResource SectionEyebrowText}" Margin="0" VerticalAlignment="Center" />
+                        <Button DockPanel.Dock="Right"
+                                Content="Open Bindings"
+                                Command="{Binding OpenBindingsCommand}"
+                                CommandParameter="TCU"
+                                Padding="10,3" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="TCU AUTOSHIFTER" Style="{StaticResource SectionEyebrowText}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                            <Border Background="{Binding TcuStatusBg}" BorderBrush="{Binding TcuStatusBrush}" BorderThickness="1" CornerRadius="2" Padding="7,1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding TcuStatusBadge}" FontSize="10" FontWeight="Bold" Foreground="{Binding TcuStatusBrush}" />
+                            </Border>
+                        </StackPanel>
                     </DockPanel>
-                    <TextBlock Text="{Binding VJoySummary}" Foreground="#F5A623" FontSize="12" Margin="0,0,0,6" />
-                    <ItemsControl ItemsSource="{Binding DetectedDevices}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding}" Margin="0,2" Style="{StaticResource MonoValueText}" FontSize="12" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+
+                    <Border Visibility="{Binding HasTcuWarning, Converter={StaticResource BoolToVis}}"
+                            Background="#241B10" BorderBrush="#F5A623" BorderThickness="1" CornerRadius="2" Padding="10,6" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding TcuWarningText}" Foreground="#F5A623" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </Border>
+
+                    <TextBlock Text="1. Disable AC EVO's built-in Automatic Gearbox assist in-game." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="2. Bind Shift Up and Shift Down outputs to your AC EVO shift keys (optional: bind Paddle Up/Down inputs for manual override)." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="3. Drive — TCU auto-enables on road cars and auto-disables on GT/Race cars. Hold Right Paddle 1.5 s to return to Auto." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
+            <!-- 2. TURN BLINKER -->
             <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="QUICK CHECKLIST" Style="{StaticResource SectionEyebrowText}" />
-                    <TextBlock Text="1. Disable AC EVO's native Automatic Gearbox assist when using TCU." FontSize="12" Margin="0,2" TextWrapping="Wrap" />
-                    <TextBlock Text="2. Bind Kill Switch, paddles, and shift keys in the Bindings tab." FontSize="12" Margin="0,2" TextWrapping="Wrap" />
-                    <TextBlock Text="3. Enable AC EVO Auto-Clutch if using Direct-Slot mode on manual cars." FontSize="12" Margin="0,2" TextWrapping="Wrap" />
-                    <TextBlock Text="4. Run AC EVO in Borderless or Windowed mode for HUD overlays." FontSize="12" Margin="0,2" TextWrapping="Wrap" />
+                    <DockPanel Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right"
+                                Content="Open Bindings"
+                                Command="{Binding OpenBindingsCommand}"
+                                CommandParameter="Blinker"
+                                Padding="10,3" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="TURN BLINKER" Style="{StaticResource SectionEyebrowText}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                            <Border Background="{Binding BlinkerStatusBg}" BorderBrush="{Binding BlinkerStatusBrush}" BorderThickness="1" CornerRadius="2" Padding="7,1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding BlinkerStatusBadge}" FontSize="10" FontWeight="Bold" Foreground="{Binding BlinkerStatusBrush}" />
+                            </Border>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Border Visibility="{Binding HasBlinkerWarning, Converter={StaticResource BoolToVis}}"
+                            Background="#241B10" BorderBrush="#F5A623" BorderThickness="1" CornerRadius="2" Padding="10,6" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding BlinkerWarningText}" Foreground="#F5A623" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </Border>
+
+                    <TextBlock Text="1. Bind Cancel Left and Cancel Right outputs to the keys AC EVO uses for Left/Right indicators." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="2. Turn the wheel past the Arm Angle (50°) to arm self-cancel." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="3. Straighten back past 18° to cancel automatically — hazard lights are never cancelled." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
+
+            <!-- 3. FFB HELPERS -->
+            <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,12">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right"
+                                Content="Open Bindings"
+                                Command="{Binding OpenBindingsCommand}"
+                                CommandParameter="FFB"
+                                Padding="10,3" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="FFB HELPERS" Style="{StaticResource SectionEyebrowText}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                            <Border Background="{Binding FfbStatusBg}" BorderBrush="{Binding FfbStatusBrush}" BorderThickness="1" CornerRadius="2" Padding="7,1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding FfbStatusBadge}" FontSize="10" FontWeight="Bold" Foreground="{Binding FfbStatusBrush}" />
+                            </Border>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Border Visibility="{Binding HasFfbWarning, Converter={StaticResource BoolToVis}}"
+                            Background="#241B10" BorderBrush="#F5A623" BorderThickness="1" CornerRadius="2" Padding="10,6" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding FfbWarningText}" Foreground="#F5A623" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </Border>
+
+                    <TextBlock Text="1. Enable the FFB Clip Bar in HUD Overlays or open FFB Helpers → Diagnostics." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="2. Drive a few clean laps — crashes, kerbs, and straightaways are filtered out automatically." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="3. Apply the recommended Gain % in AC EVO (or enable the Hotkey Nudger and bind FFB Gain +/-)." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- 4. HARDWARE & OFFLINE TEST MODE -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="355" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource PanelCardStyle}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Rescan" Command="{Binding RefreshHardwareDetectionCommand}" Padding="10,3" />
+                            <TextBlock Text="HARDWARE &amp; VJOY" Style="{StaticResource SectionEyebrowText}" Margin="0" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding VJoySummary}" Foreground="#F5A623" FontSize="12" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding DetectedDevices}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" Margin="0,2" Style="{StaticResource MonoValueText}" FontSize="11.5" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource PanelCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="TELEMETRY MODE" Style="{StaticResource SectionEyebrowText}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <ComboBox Width="105"
+                                      ItemsSource="{Binding TelemetrySources}"
+                                      SelectedItem="{Binding SelectedTelemetrySource}"
+                                      Margin="0,0,8,0"
+                                      ToolTip="AcEvo reads live game telemetry. Mock simulates driving offline for testing overlays." />
+                            <ComboBox Width="120"
+                                      Visibility="{Binding IsMockSelected, Converter={StaticResource BoolToVis}}"
+                                      ItemsSource="{Binding MockScenarios}"
+                                      SelectedItem="{Binding SelectedMockScenario}"
+                                      Margin="0,0,8,0"
+                                      ToolTip="Offline mock scenario." />
+                            <Button Content="Apply" Command="{Binding ApplyTelemetrySourceCommand}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding WizardStatus}" Foreground="#3BD671" FontSize="11.5" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

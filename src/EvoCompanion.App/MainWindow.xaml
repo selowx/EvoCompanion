@@ -313,62 +313,8 @@
                                     </Border>
                                 </Grid>
 
-                                <!-- Runtime Health + Telemetry Source -->
-                                <Grid Margin="0,0,0,12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="12" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <Border Grid.Column="0" Style="{StaticResource PanelCardStyle}">
-                                        <StackPanel>
-                                            <TextBlock Text="RUNTIME HEALTH" Style="{StaticResource SectionEyebrowText}" />
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="120" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="24" />
-                                                    <RowDefinition Height="24" />
-                                                    <RowDefinition Height="24" />
-                                                </Grid.RowDefinitions>
-                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Module Loop" Foreground="{StaticResource TextMutedBrush}" />
-                                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding TickStats}" Style="{StaticResource MonoValueText}" />
-
-                                                <TextBlock Grid.Row="1" Grid.Column="0" Text="vJoy Driver" Foreground="{StaticResource TextMutedBrush}" />
-                                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding VJoyStatus}" />
-
-                                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Indicators" Foreground="{StaticResource TextMutedBrush}" />
-                                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding IndicatorsText}" />
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <Border Grid.Column="2" Style="{StaticResource PanelCardStyle}">
-                                        <StackPanel>
-                                            <TextBlock Text="TELEMETRY SOURCE" Style="{StaticResource SectionEyebrowText}" />
-                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                                <ComboBox Width="120"
-                                                          ItemsSource="{Binding TelemetrySources}"
-                                                          SelectedItem="{Binding SelectedTelemetrySource}"
-                                                          Margin="0,0,8,0"
-                                                          ToolTip="AcEvo reads live shared memory (read-only); Mock runs synthetic offline test scenarios." />
-                                                <ComboBox Width="160"
-                                                          ItemsSource="{Binding MockScenarios}"
-                                                          SelectedItem="{Binding SelectedMockScenario}"
-                                                          Margin="0,0,8,0"
-                                                          ToolTip="Scenario used when Telemetry Source is set to Mock." />
-                                                <Button Content="Apply"
-                                                        Command="{Binding ApplyTelemetrySourceCommand}" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Border>
-                                </Grid>
-
                                 <!-- Live Module Status Summary -->
-                                <Border Style="{StaticResource PanelCardStyle}">
+                                <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,12">
                                     <StackPanel>
                                         <TextBlock Text="MODULE STATUS" Style="{StaticResource SectionEyebrowText}" />
                                         <Grid>
@@ -396,6 +342,37 @@
                                                 <TextBlock Text="FFB Helpers" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,3" />
                                                 <TextBlock Text="{Binding FfbLiveBadgeText}" Style="{StaticResource MonoValueText}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,2" />
                                                 <TextBlock Text="{Binding FfbLiveDetailText}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Runtime Health Strip -->
+                                <Border Style="{StaticResource PanelCardStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="RUNTIME HEALTH" Style="{StaticResource SectionEyebrowText}" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="16" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="16" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Module Loop" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,2" />
+                                                <TextBlock Text="{Binding TickStats}" Style="{StaticResource MonoValueText}" FontSize="12.5" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="vJoy Driver" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,2" />
+                                                <TextBlock Text="{Binding VJoyStatus}" FontSize="12.5" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="4">
+                                                <TextBlock Text="Indicators Telemetry" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,2" />
+                                                <TextBlock Text="{Binding IndicatorsText}" FontSize="12.5" />
                                             </StackPanel>
                                         </Grid>
                                     </StackPanel>

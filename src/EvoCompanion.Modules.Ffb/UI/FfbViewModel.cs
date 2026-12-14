@@ -64,6 +64,8 @@ public sealed partial class FfbViewModel : ObservableObject
     [ObservableProperty] private float _gainMaxPct = 150.0f;
     [ObservableProperty] private string _notes = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
+    [ObservableProperty] private bool _hasActiveCar;
+    [ObservableProperty] private string _saveForCarTooltip = "Drive a car in AC EVO to save a per-car override.";
 
     // Diagnostics
     [ObservableProperty] private double _instantPercent;
@@ -221,7 +223,23 @@ public sealed partial class FfbViewModel : ObservableObject
 
     private void OnRefreshTick(object? sender, EventArgs e)
     {
-        var currentCarId = _ctx.CurrentSession?.CarId;
+        var session = _ctx.CurrentSession;
+        var currentCarId = session?.CarId;
+        var hasCar = !string.IsNullOrWhiteSpace(currentCarId);
+        if (HasActiveCar != hasCar)
+        {
+            HasActiveCar = hasCar;
+        }
+
+        var carLabel = !string.IsNullOrWhiteSpace(session?.CarDisplayName) ? session.CarDisplayName : currentCarId;
+        var tooltip = hasCar
+            ? $"Save custom FFB settings for {carLabel}."
+            : "Drive a car in AC EVO to save a per-car override.";
+        if (!string.Equals(SaveForCarTooltip, tooltip, StringComparison.Ordinal))
+        {
+            SaveForCarTooltip = tooltip;
+        }
+
         if (!string.Equals(currentCarId, _loadedCarId, StringComparison.Ordinal) && !_autoSaveTimer.IsEnabled)
         {
             _loadedCarId = currentCarId;

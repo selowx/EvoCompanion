@@ -71,6 +71,8 @@ public sealed partial class BlinkerViewModel : ObservableObject
     [ObservableProperty] private double _confirmTimeout = 0.60;
     [ObservableProperty] private bool _hazardBlocksLR = true;
     [ObservableProperty] private string _statusMessage = string.Empty;
+    [ObservableProperty] private bool _hasActiveCar;
+    [ObservableProperty] private string _saveForCarTooltip = "Drive a car in AC EVO to save a per-car override.";
 
     // Diagnostics
     [ObservableProperty] private string _stateText = "Off";
@@ -191,7 +193,23 @@ public sealed partial class BlinkerViewModel : ObservableObject
 
     private void OnRefreshTick(object? sender, EventArgs e)
     {
-        var currentCarId = _ctx.CurrentSession?.CarId;
+        var session = _ctx.CurrentSession;
+        var currentCarId = session?.CarId;
+        var hasCar = !string.IsNullOrWhiteSpace(currentCarId);
+        if (HasActiveCar != hasCar)
+        {
+            HasActiveCar = hasCar;
+        }
+
+        var carLabel = !string.IsNullOrWhiteSpace(session?.CarDisplayName) ? session.CarDisplayName : currentCarId;
+        var tooltip = hasCar
+            ? $"Save custom Blinker settings for {carLabel}."
+            : "Drive a car in AC EVO to save a per-car override.";
+        if (!string.Equals(SaveForCarTooltip, tooltip, StringComparison.Ordinal))
+        {
+            SaveForCarTooltip = tooltip;
+        }
+
         if (!string.Equals(currentCarId, _loadedCarId, StringComparison.Ordinal) && !_autoSaveTimer.IsEnabled)
         {
             _loadedCarId = currentCarId;

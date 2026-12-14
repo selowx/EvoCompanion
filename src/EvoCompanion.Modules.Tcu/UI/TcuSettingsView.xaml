@@ -3,12 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="20,16">
-            <!-- Live Mini-Strip (always visible while tuning) -->
-            <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,10" Margin="0,0,0,12">
-                <DockPanel>
+            <!-- Live Mini-Strip (uniform 62px height across all modules) -->
+            <Border Height="62" Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,0" Margin="0,0,0,12">
+                <DockPanel VerticalAlignment="Center">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="Save for Car" Command="{Binding SaveForCurrentCarCommand}" Margin="0,0,8,0"
-                                ToolTip="Saves these TCU settings specifically for the car you are currently driving." />
+                        <Button Content="Save for Car" Command="{Binding SaveForCurrentCarCommand}" IsEnabled="{Binding HasActiveCar}" Margin="0,0,8,0"
+                                ToolTipService.ShowOnDisabled="True"
+                                ToolTip="{Binding SaveForCarTooltip}" />
                         <Button Content="Reset Defaults" Command="{Binding ResetDefaultsCommand}"
                                 ToolTip="Restores TCU settings to defaults (preserves learned gear ratios and bindings)." />
                     </StackPanel>

@@ -42,19 +42,27 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private BindingRowViewModel? _learningRow;
     private ActionBindingRowViewModel? _learningActionRow;
     private long _lastLogVersion = -1;
+    private int _readinessTickCounter;
 
     public ShellViewModel(Bootstrapper app)
     {
         _app = app ?? throw new ArgumentNullException(nameof(app));
         _overlayManager = new OverlayManager(_app);
-        FirstRunWizard = new FirstRunWizardViewModel(_app, msg => NotificationBanner = msg);
+        FirstRunWizard = new FirstRunWizardViewModel(
+            _app,
+            msg => NotificationBanner = msg,
+            filter =>
+            {
+                SelectedBindingsFilter = filter;
+                SelectedNav = "bindings";
+            });
 
         _selectedTelemetrySource = _app.AppSettings.TelemetrySource;
         _selectedMockScenario = _app.AppSettings.MockScenario;
         _masterEnabled = _app.DispatcherService.MasterEnabled;
         _hideOverlaysWhenGameNotRunning = _app.AppSettings.HideOverlaysWhenGameNotRunning;
 
-        TelemetrySources = Enum.GetValues<TelemetrySourceKind>();
+        TelemetrySources = [TelemetrySourceKind.AcEvo, TelemetrySourceKind.Mock];
         MockScenarios = ScenarioCatalog.Names;
 
         BuildBindingRows();
@@ -197,6 +205,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsBindingsSelected));
         OnPropertyChanged(nameof(IsOverlaysSelected));
         OnPropertyChanged(nameof(IsSetupSelected));
+        if (string.Equals(value, "setup", StringComparison.Ordinal))
+        {
+            FirstRunWizard.RefreshReadiness();
+        }
     }
 
     partial void OnIsModuleSettingsViewChanged(bool value) => OnPropertyChanged(nameof(IsModuleDiagnosticsView));
@@ -501,6 +513,11 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 $"Gain {ffbDiag.CurrentGainPct:F0}% · Nudger {ffbDiag.NudgerState}");
         }
 
+        if (IsSetupSelected && (++_readinessTickCounter % 15 == 0))
+        {
+            FirstRunWizard.RefreshReadiness();
+        }
+
         _overlayManager.Refresh(frame.Status, !active);
         if (EditOverlayLayoutMode != _overlayManager.IsEditLayoutMode)
         {
@@ -576,6 +593,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
                 _app.SaveBindings(_app.Bindings with { Inputs = updatedInputs });
                 target.BindingSummary = FormatInputBinding(learned);
+                FirstRunWizard.RefreshReadiness();
                 NotificationBanner = $"Bound '{target.InputId}' to {target.BindingSummary}.";
             });
         });
@@ -623,6 +641,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
                 target.OutputKind = "Key";
                 target.OutputArg = KeyNameHelper.FormatKey(kb.ScanCode, kb.Extended);
+                FirstRunWizard.RefreshReadiness();
                 NotificationBanner = $"Bound output '{target.ActionId}' to Key {target.OutputArg}.";
             });
         });
@@ -664,6 +683,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         updatedInputs.Remove(row.InputId);
         _app.SaveBindings(_app.Bindings with { Inputs = updatedInputs });
         row.BindingSummary = "Unbound";
+        FirstRunWizard.RefreshReadiness();
     }
 
     private void ApplyActionBinding(ActionBindingRowViewModel row)
@@ -686,6 +706,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         _app.SaveBindings(_app.Bindings with { Actions = updatedActions });
         row.IsEditingVJoy = false;
+        FirstRunWizard.RefreshReadiness();
         NotificationBanner = $"Updated '{row.DisplayName}'.";
     }
 
@@ -696,6 +717,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _app.SaveBindings(_app.Bindings with { Actions = updatedActions });
         row.OutputKind = "Unbound";
         row.OutputArg = string.Empty;
+        FirstRunWizard.RefreshReadiness();
     }
 
     private void BuildModuleTabs()

@@ -101,6 +101,8 @@ public sealed partial class TcuViewModel : ObservableObject
     [ObservableProperty] private string _downshiftCurveCsv = "0.18, 0.22, 0.30, 0.40, 0.55";
     [ObservableProperty] private string _bindingConflictWarning = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
+    [ObservableProperty] private bool _hasActiveCar;
+    [ObservableProperty] private string _saveForCarTooltip = "Drive a car in AC EVO to save a per-car override.";
 
     // Diagnostics properties
     [ObservableProperty] private string _stateText = "Suspended";
@@ -276,7 +278,23 @@ public sealed partial class TcuViewModel : ObservableObject
 
     private void OnRefreshTick(object? sender, EventArgs e)
     {
-        var currentCarId = _ctx.CurrentSession?.CarId;
+        var session = _ctx.CurrentSession;
+        var currentCarId = session?.CarId;
+        var hasCar = !string.IsNullOrWhiteSpace(currentCarId);
+        if (HasActiveCar != hasCar)
+        {
+            HasActiveCar = hasCar;
+        }
+
+        var carLabel = !string.IsNullOrWhiteSpace(session?.CarDisplayName) ? session.CarDisplayName : currentCarId;
+        var tooltip = hasCar
+            ? $"Save custom TCU settings for {carLabel}."
+            : "Drive a car in AC EVO to save a per-car override.";
+        if (!string.Equals(SaveForCarTooltip, tooltip, StringComparison.Ordinal))
+        {
+            SaveForCarTooltip = tooltip;
+        }
+
         if (!string.Equals(currentCarId, _loadedCarId, StringComparison.Ordinal) && !_autoSaveTimer.IsEnabled)
         {
             _loadedCarId = currentCarId;
