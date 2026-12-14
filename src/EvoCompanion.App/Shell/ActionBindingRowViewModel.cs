@@ -29,6 +29,7 @@ public sealed partial class ActionBindingRowViewModel : ObservableObject
     }
 
     public string ModuleGroup { get; }
+    public string ModuleTag => ModuleGroup.ToUpperInvariant();
     public LogicalActionDef Definition { get; }
     public string ActionId => Definition.Id;
     public string DisplayName => Definition.DisplayName;
@@ -43,14 +44,98 @@ public sealed partial class ActionBindingRowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isLearning;
 
+    [ObservableProperty]
+    private bool _isEditingVJoy;
+
+    [ObservableProperty]
+    private string _vJoyKind = "VJoyButton";
+
+    [ObservableProperty]
+    private string _vJoyArg = "1:1";
+
     public string[] AvailableOutputKinds { get; } = ["Unbound", "Key", "VJoyButton", "VJoyAxis"];
+    public string[] VJoyKinds { get; } = ["VJoyButton", "VJoyAxis"];
+
+    public bool IsBound => !IsLearning && !string.Equals(OutputKind, "Unbound", StringComparison.OrdinalIgnoreCase);
+
+    public string DisplayAssignment
+    {
+        get
+        {
+            if (IsLearning)
+            {
+                return "Press any key (10s)...";
+            }
+
+            return OutputKind switch
+            {
+                "Key" when !string.IsNullOrWhiteSpace(OutputArg) => $"Key {OutputArg}",
+                "VJoyButton" when !string.IsNullOrWhiteSpace(OutputArg) => $"vJoy Btn {OutputArg}",
+                "VJoyAxis" when !string.IsNullOrWhiteSpace(OutputArg) => $"vJoy Axis {OutputArg}",
+                _ => "Unbound"
+            };
+        }
+    }
+
+    partial void OnOutputKindChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsBound));
+        OnPropertyChanged(nameof(DisplayAssignment));
+    }
+
+    partial void OnOutputArgChanged(string value)
+    {
+        OnPropertyChanged(nameof(DisplayAssignment));
+    }
+
+    partial void OnIsLearningChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsBound));
+        OnPropertyChanged(nameof(DisplayAssignment));
+    }
 
     [RelayCommand]
-    private void LearnKey() => _learnKeyAction(this);
+    private void LearnKey()
+    {
+        IsEditingVJoy = false;
+        _learnKeyAction(this);
+    }
+
+    [RelayCommand]
+    private void ToggleVJoyEditor()
+    {
+        if (!IsEditingVJoy)
+        {
+            if (OutputKind is "VJoyButton" or "VJoyAxis")
+            {
+                VJoyKind = OutputKind;
+                VJoyArg = string.IsNullOrWhiteSpace(OutputArg) ? "1:1" : OutputArg;
+            }
+            else
+            {
+                VJoyKind = Kind == ActionKind.Axis ? "VJoyAxis" : "VJoyButton";
+                VJoyArg = "1:1";
+            }
+        }
+
+        IsEditingVJoy = !IsEditingVJoy;
+    }
+
+    [RelayCommand]
+    private void ApplyVJoy()
+    {
+        OutputKind = VJoyKind;
+        OutputArg = VJoyArg;
+        _applyAction(this);
+    }
 
     [RelayCommand]
     private void Apply() => _applyAction(this);
 
     [RelayCommand]
-    private void Clear() => _clearAction(this);
+    private void Clear()
+    {
+        IsEditingVJoy = false;
+        _clearAction(this);
+    }
 }

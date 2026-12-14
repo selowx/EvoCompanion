@@ -96,18 +96,20 @@ public sealed partial class BlinkerViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void SaveGlobal() => Save(SettingsScope.Global, isAuto: false);
-
-    [RelayCommand]
     private void SaveForCurrentCar() => Save(SettingsScope.CurrentCar, isAuto: false);
 
     [RelayCommand]
     private void ResetDefaults()
     {
         var defaults = new BlinkerSettings();
+        _ctx.SaveSettings(BlinkerModule.ModuleId, defaults, SettingsScope.Global);
+        if (_ctx.CurrentSession is not null)
+        {
+            _ctx.SaveSettings(BlinkerModule.ModuleId, defaults, SettingsScope.CurrentCar);
+        }
+
         ApplyToProperties(defaults);
-        Save(SettingsScope.Global, isAuto: false);
-        StatusMessage = "Defaults restored and applied.";
+        StatusMessage = "Defaults restored.";
     }
 
     private void LoadFromSettings()
@@ -181,10 +183,10 @@ public sealed partial class BlinkerViewModel : ObservableObject
         _ctx.SaveSettings(BlinkerModule.ModuleId, updated, scope);
         ApplyToProperties(updated);
         StatusMessage = isAuto
-            ? "Applied automatically (Global)."
+            ? "Saved."
             : scope == SettingsScope.Global
-                ? "Saved global Blinker settings."
-                : "Saved per-car Blinker settings.";
+                ? "Saved."
+                : "Saved for car.";
     }
 
     private void OnRefreshTick(object? sender, EventArgs e)

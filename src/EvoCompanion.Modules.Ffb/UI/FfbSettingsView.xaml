@@ -8,8 +8,10 @@
             <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,10" Margin="0,0,0,12">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                        <Button Content="Save for Current Car" Command="{Binding SaveForCurrentCarCommand}" Margin="0,0,8,0" />
-                        <Button Content="Reset Defaults" Command="{Binding ResetDefaultsCommand}" />
+                        <Button Content="Save for Car" Command="{Binding SaveForCurrentCarCommand}" Margin="0,0,8,0"
+                                ToolTip="Saves these FFB settings specifically for the car you are currently driving." />
+                        <Button Content="Reset Defaults" Command="{Binding ResetDefaultsCommand}"
+                                ToolTip="Restores FFB settings to defaults (does not affect bindings)." />
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center">
                         <Grid Height="14" Margin="0,0,0,5">
@@ -29,20 +31,20 @@
             <!-- ESSENTIALS -->
             <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,12" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="ESSENTIALS · GAIN SYNC, FILTERING &amp; SEMI-AUTO NUDGER" FontSize="10.5" FontWeight="Bold" Foreground="#737D8F" Margin="0,0,0,10" />
+                    <TextBlock Text="GAIN SYNC, FILTERING &amp; SEMI-AUTO NUDGER" FontSize="10.5" FontWeight="Bold" Foreground="#737D8F" Margin="0,0,0,10" />
 
-                    <CheckBox Content="Auto-sync live per-car FFB gain from AC EVO telemetry"
+                    <CheckBox Content="Auto-sync per-car FFB gain from AC EVO"
                               IsChecked="{Binding AutoSyncCarFfbGain}" Margin="0,4"
                               ToolTip="Reads AC EVO's live per-car FFB multiplier automatically and resets the histogram if you adjust gain in-game." />
-                    <CheckBox Content="Filter straight-line low-load samples from Auto-Gain histogram"
+                    <CheckBox Content="Filter straight-line low-load samples"
                               IsChecked="{Binding ActiveLoadGateEnabled}" Margin="0,4"
                               ToolTip="Excludes unloaded straightaways (|LatG| &lt; 0.25 g and |FFB| &lt; 12%) so Auto-Gain stays consistent across fast tracks (Monza) and twisty circuits." />
-                    <CheckBox Content="Enable semi-automatic FFB hotkey nudger (off by default)"
+                    <CheckBox Content="Semi-automatic FFB hotkey nudger"
                               IsChecked="{Binding NudgerEnabled}" Margin="0,4"
                               ToolTip="Automatically taps your bound ffb.gain_up / ffb.gain_down keys in safe moments (pit lane / stopped) to dial in clip-free FFB." />
-                    <CheckBox Content="Allow straight-line nudges (|LatG| &lt; 0.2 &amp; low FFB)"
+                    <CheckBox Content="Allow straight-line nudges"
                               IsChecked="{Binding StraightLineNudgeEnabled}" Margin="0,4,0,10"
-                              ToolTip="Allows the nudger to adjust gain on smooth straightaways instead of waiting until you stop or enter the pits." />
+                              ToolTip="Allows the nudger to adjust gain on smooth straightaways (|LatG| &lt; 0.2 g &amp; low FFB) instead of waiting until you stop or enter the pits." />
 
                     <Grid>
                         <Grid.ColumnDefinitions>

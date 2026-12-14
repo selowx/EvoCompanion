@@ -32,8 +32,8 @@ public sealed partial class FirstRunWizardViewModel : ObservableObject
     private void RefreshHardwareDetection()
     {
         VJoySummary = _app.DispatcherService.IsVJoyAvailable
-            ? "vJoy detected and ready for virtual button/axis outputs."
-            : "vJoy not installed (optional). Keyboard outputs work without vJoy; install vJoy only if you want virtual gamepad outputs or H-shifter Direct-Slot mode.";
+            ? "vJoy: Ready"
+            : "vJoy: Not installed (optional)";
 
         DetectedDevices.Clear();
         try
@@ -41,19 +41,19 @@ public sealed partial class FirstRunWizardViewModel : ObservableObject
             var devices = DeviceCatalog.EnumerateDevices();
             if (devices.Count == 0)
             {
-                DetectedDevices.Add("No DirectInput wheel/shifter/button-box detected (vJoy devices are excluded by design).");
+                DetectedDevices.Add("No DirectInput devices detected.");
             }
             else
             {
                 foreach (var dev in devices)
                 {
-                    DetectedDevices.Add($"{dev.ProductName} — {dev.ButtonCount} buttons, {dev.AxisCount} axes, {dev.PovCount} POVs (Passive Non-Exclusive)");
+                    DetectedDevices.Add($"{dev.ProductName}  ({dev.ButtonCount} btn · {dev.AxisCount} axes · {dev.PovCount} POV)");
                 }
             }
         }
         catch (Exception ex)
         {
-            DetectedDevices.Add($"Device scan error: {ex.Message}");
+            DetectedDevices.Add($"Scan error: {ex.Message}");
         }
     }
 

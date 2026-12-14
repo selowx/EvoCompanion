@@ -67,6 +67,24 @@
         <Setter Property="Padding" Value="14,12" />
     </Style>
 
+    <Style x:Key="BindingPillStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource InputBgBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource BorderBrushDark}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="2" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="MinWidth" Value="150" />
+    </Style>
+
+    <Style x:Key="ModuleBadgeStyle" TargetType="Border">
+        <Setter Property="Background" Value="#1A1F29" />
+        <Setter Property="BorderBrush" Value="#2A303E" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="2" />
+        <Setter Property="Padding" Value="6,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
     <!-- ToolTip -->
     <Style TargetType="ToolTip">
         <Setter Property="Background" Value="#161A22" />
@@ -249,6 +267,9 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="ToolTipService.ShowDuration" Value="20000" />
         <Style.Triggers>
+            <Trigger Property="AcceptsReturn" Value="True">
+                <Setter Property="VerticalContentAlignment" Value="Top" />
+            </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter Property="BorderBrush" Value="{StaticResource EvoRedBrush}" />
             </Trigger>

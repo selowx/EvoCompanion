@@ -25,8 +25,28 @@
                 BorderThickness="0,0,0,1"
                 Padding="14,0">
             <DockPanel LastChildFill="True">
-                <!-- Left: Brand + Connection LED + Car Chip -->
+                <!-- Left: Logo + Brand + Connection LED + Car Chip -->
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- EvoCompanion geometric motorsport emblem (20x20) -->
+                    <Canvas Width="20" Height="20" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <Path Data="M3,15 A8,8 0 1,1 17,15"
+                              Stroke="#ECEFF4"
+                              StrokeThickness="1.8"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" />
+                        <Path Data="M14.8,4.6 A8,8 0 0,1 17,15"
+                              Stroke="{StaticResource EvoRedBrush}"
+                              StrokeThickness="2.2"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" />
+                        <Line X1="10" Y1="11.5" X2="15.2" Y2="6.3"
+                              Stroke="{StaticResource EvoRedBrush}"
+                              StrokeThickness="1.8"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" />
+                        <Ellipse Width="3.2" Height="3.2" Canvas.Left="8.4" Canvas.Top="9.9" Fill="#ECEFF4" />
+                    </Canvas>
+
                     <TextBlock Text="EVOCOMPANION"
                                FontSize="12.5"
                                FontWeight="Bold"
@@ -58,31 +78,33 @@
                                FontWeight="SemiBold"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                VerticalAlignment="Center"
-                               MaxWidth="300"
+                               MaxWidth="320"
                                TextTrimming="CharacterEllipsis" />
                 </StackPanel>
 
-                <!-- Right: Master Output Toggle + Kill Switch -->
+                <!-- Right: Unified Output Safety Control -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <CheckBox Content="Master Output"
-                              IsChecked="{Binding MasterEnabled}"
-                              FontSize="12"
-                              Margin="0,0,16,0"
-                              ToolTip="Master output gate for all virtual keystrokes and vJoy actions across TCU, Blinker, and FFB." />
-                    <Button Content="{Binding KillSwitchButtonText}"
-                            Command="{Binding ToggleKillSwitchCommand}"
-                            Background="{Binding KillSwitchButtonBg}"
-                            BorderBrush="{Binding KillSwitchButtonBorder}"
-                            FontWeight="SemiBold"
-                            Padding="12,4"
-                            ToolTip="Immediately pauses all outputs and releases any held keys/buttons. Also displayed on active overlays." />
+                    <Button Command="{Binding ToggleOutputsSafetyCommand}"
+                            Background="{Binding OutputsButtonBg}"
+                            BorderBrush="{Binding OutputsButtonBorder}"
+                            Padding="12,5"
+                            ToolTip="Click or press Kill Switch to immediately pause all virtual outputs and release held keys/buttons.">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="{Binding OutputsDotBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding OutputsButtonText}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="#FFFFFF"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <Grid />
             </DockPanel>
         </Border>
 
-        <!-- Main Body: 200px Left Navigation Rail + Content Workspace -->
+        <!-- Main Body: 204px Left Navigation Rail + Content Workspace -->
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="204" />
@@ -225,7 +247,7 @@
 
             <!-- Content Workspace -->
             <DockPanel Grid.Column="1" Background="{StaticResource AppBgBrush}">
-                <!-- Auto-collapsing non-modal notification toast (S7) -->
+                <!-- Non-modal notification toast (S7) -->
                 <Border DockPanel.Dock="Top"
                         Visibility="{Binding HasNotification, Converter={StaticResource BoolToVis}}"
                         Background="#1E1A14"
@@ -245,279 +267,298 @@
                     </DockPanel>
                 </Border>
 
-                <!-- Page Switcher -->
+                <!-- Page Switcher (All 8 pages share an identical 52px sticky header bar) -->
                 <Grid>
                     <!-- 1. DASHBOARD -->
-                    <ScrollViewer Visibility="{Binding IsDashboardSelected, Converter={StaticResource BoolToVis}}"
-                                  VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="20,18">
-                            <TextBlock Text="Dashboard" Style="{StaticResource PageTitleText}" />
-                            <TextBlock Text="Live runtime telemetry status, safety gates, and telemetry source control."
-                                       Style="{StaticResource PageSubtitleText}" Margin="0,2,0,16" />
+                    <DockPanel Visibility="{Binding IsDashboardSelected, Converter={StaticResource BoolToVis}}">
+                        <Border DockPanel.Dock="Top" Height="52" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,0">
+                            <DockPanel>
+                                <TextBlock Text="Dashboard" Style="{StaticResource PageTitleText}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="20,16">
+                                <!-- Top 3 Metric Cards -->
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
 
-                            <!-- Top 3 Metric Cards -->
-                            <Grid Margin="0,0,0,14">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="12" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="12" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Style="{StaticResource PanelCardStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="TELEMETRY &amp; GAME" Style="{StaticResource SectionEyebrowText}" />
+                                            <TextBlock Text="{Binding GameStatusText}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                            <TextBlock Text="{Binding SourceStatus}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        </StackPanel>
+                                    </Border>
 
-                                <Border Grid.Column="0" Style="{StaticResource PanelCardStyle}">
+                                    <Border Grid.Column="2" Style="{StaticResource PanelCardStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="ACTIVE VEHICLE" Style="{StaticResource SectionEyebrowText}" />
+                                            <TextBlock Text="{Binding CurrentCar}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
+                                            <TextBlock Text="{Binding DriveModeText, StringFormat='Drive Mode: {0}'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Grid.Column="4" Style="{StaticResource PanelCardStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="OUTPUT SAFETY" Style="{StaticResource SectionEyebrowText}" />
+                                            <TextBlock Text="{Binding KillSwitchStatus}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                            <TextBlock Text="{Binding DroppedActions, StringFormat='Dropped actions: {0}'}" Style="{StaticResource MonoValueText}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <!-- Runtime Health + Telemetry Source -->
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0" Style="{StaticResource PanelCardStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="RUNTIME HEALTH" Style="{StaticResource SectionEyebrowText}" />
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="120" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="24" />
+                                                    <RowDefinition Height="24" />
+                                                    <RowDefinition Height="24" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Module Loop" Foreground="{StaticResource TextMutedBrush}" />
+                                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding TickStats}" Style="{StaticResource MonoValueText}" />
+
+                                                <TextBlock Grid.Row="1" Grid.Column="0" Text="vJoy Driver" Foreground="{StaticResource TextMutedBrush}" />
+                                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding VJoyStatus}" />
+
+                                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Indicators" Foreground="{StaticResource TextMutedBrush}" />
+                                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding IndicatorsText}" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Grid.Column="2" Style="{StaticResource PanelCardStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="TELEMETRY SOURCE" Style="{StaticResource SectionEyebrowText}" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                                <ComboBox Width="120"
+                                                          ItemsSource="{Binding TelemetrySources}"
+                                                          SelectedItem="{Binding SelectedTelemetrySource}"
+                                                          Margin="0,0,8,0"
+                                                          ToolTip="AcEvo reads live shared memory (read-only); Mock runs synthetic offline test scenarios." />
+                                                <ComboBox Width="160"
+                                                          ItemsSource="{Binding MockScenarios}"
+                                                          SelectedItem="{Binding SelectedMockScenario}"
+                                                          Margin="0,0,8,0"
+                                                          ToolTip="Scenario used when Telemetry Source is set to Mock." />
+                                                <Button Content="Apply"
+                                                        Command="{Binding ApplyTelemetrySourceCommand}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <!-- Live Module Status Summary -->
+                                <Border Style="{StaticResource PanelCardStyle}">
                                     <StackPanel>
-                                        <TextBlock Text="TELEMETRY &amp; GAME" Style="{StaticResource SectionEyebrowText}" />
-                                        <TextBlock Text="{Binding GameStatusText}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4" />
-                                        <TextBlock Text="{Binding SourceStatus}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    </StackPanel>
-                                </Border>
-
-                                <Border Grid.Column="2" Style="{StaticResource PanelCardStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="ACTIVE VEHICLE" Style="{StaticResource SectionEyebrowText}" />
-                                        <TextBlock Text="{Binding CurrentCar}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
-                                        <TextBlock Text="{Binding DriveModeText, StringFormat='Drive Mode: {0}'}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    </StackPanel>
-                                </Border>
-
-                                <Border Grid.Column="4" Style="{StaticResource PanelCardStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="OUTPUT SAFETY" Style="{StaticResource SectionEyebrowText}" />
-                                        <TextBlock Text="{Binding KillSwitchStatus}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4" />
-                                        <TextBlock Text="{Binding DroppedActions, StringFormat='Dropped actions: {0}'}" Style="{StaticResource MonoValueText}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-
-                            <!-- System Details + Source Switcher -->
-                            <Grid Margin="0,0,0,14">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="12" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <Border Grid.Column="0" Style="{StaticResource PanelCardStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="RUNTIME HEALTH" Style="{StaticResource SectionEyebrowText}" />
+                                        <TextBlock Text="MODULE STATUS" Style="{StaticResource SectionEyebrowText}" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="130" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="16" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="16" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="24" />
-                                                <RowDefinition Height="24" />
-                                                <RowDefinition Height="24" />
-                                            </Grid.RowDefinitions>
-                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Module Loop" Foreground="{StaticResource TextMutedBrush}" />
-                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding TickStats}" Style="{StaticResource MonoValueText}" />
 
-                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="vJoy Driver" Foreground="{StaticResource TextMutedBrush}" />
-                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding VJoyStatus}" />
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="TCU Autoshifter" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,3" />
+                                                <TextBlock Text="{Binding TcuLiveBadgeText}" Style="{StaticResource MonoValueText}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                                <TextBlock Text="{Binding TcuLiveDetailText}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </StackPanel>
 
-                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Indicators" Foreground="{StaticResource TextMutedBrush}" />
-                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding IndicatorsText}" />
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Turn Blinker" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,3" />
+                                                <TextBlock Text="{Binding BlinkerLiveBadgeText}" Style="{StaticResource MonoValueText}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                                <TextBlock Text="{Binding BlinkerLiveDetailText}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="4">
+                                                <TextBlock Text="FFB Helpers" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,3" />
+                                                <TextBlock Text="{Binding FfbLiveBadgeText}" Style="{StaticResource MonoValueText}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                                <TextBlock Text="{Binding FfbLiveDetailText}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </StackPanel>
                                         </Grid>
                                     </StackPanel>
                                 </Border>
-
-                                <Border Grid.Column="2" Style="{StaticResource PanelCardStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="TELEMETRY SOURCE" Style="{StaticResource SectionEyebrowText}" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
-                                            <ComboBox Width="120"
-                                                      ItemsSource="{Binding TelemetrySources}"
-                                                      SelectedItem="{Binding SelectedTelemetrySource}"
-                                                      Margin="0,0,8,0" />
-                                            <ComboBox Width="150"
-                                                      ItemsSource="{Binding MockScenarios}"
-                                                      SelectedItem="{Binding SelectedMockScenario}"
-                                                      Margin="0,0,8,0" />
-                                            <Button Content="Apply"
-                                                    Style="{StaticResource PrimaryButtonStyle}"
-                                                    Command="{Binding ApplyTelemetrySourceCommand}" />
-                                        </StackPanel>
-                                        <TextBlock Text="Use AcEvo for live driving (read-only shared memory) or Mock to test modules offline."
-                                                   FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-
-                            <!-- Quick Jump Cards to Modules -->
-                            <Border Style="{StaticResource PanelCardStyle}">
-                                <StackPanel>
-                                    <TextBlock Text="QUICK ACCESS" Style="{StaticResource SectionEyebrowText}" />
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button Content="Configure TCU Shifter" Command="{Binding SelectNavCommand}" CommandParameter="tcu" Margin="0,0,8,0" />
-                                        <Button Content="Configure Turn Blinker" Command="{Binding SelectNavCommand}" CommandParameter="blinker" Margin="0,0,8,0" />
-                                        <Button Content="Configure FFB Helpers" Command="{Binding SelectNavCommand}" CommandParameter="ffb" Margin="0,0,8,0" />
-                                        <Button Content="Edit HUD Overlays" Command="{Binding SelectNavCommand}" CommandParameter="overlays" Margin="0,0,8,0" />
-                                        <Button Content="Bindings" Command="{Binding SelectNavCommand}" CommandParameter="bindings" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </ScrollViewer>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
 
                     <!-- 2. LIVE TELEMETRY -->
-                    <ScrollViewer Visibility="{Binding IsTelemetrySelected, Converter={StaticResource BoolToVis}}"
-                                  VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="20,18">
-                            <TextBlock Text="Live Normalized Telemetry" Style="{StaticResource PageTitleText}" />
-                            <TextBlock Text="30 Hz visual readout of normalized AC EVO telemetry consumed by all modules."
-                                       Style="{StaticResource PageSubtitleText}" Margin="0,2,0,16" />
+                    <DockPanel Visibility="{Binding IsTelemetrySelected, Converter={StaticResource BoolToVis}}">
+                        <Border DockPanel.Dock="Top" Height="52" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,0">
+                            <DockPanel>
+                                <TextBlock Text="Live Telemetry" Style="{StaticResource PageTitleText}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="20,16">
+                                <!-- Top Drivetrain Block: Gear + Speed + RPM Bar -->
+                                <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
 
-                            <!-- Top Drivetrain Block: Gear + Speed + RPM Bar -->
-                            <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,12">
-                                <Grid>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <TextBlock Text="GEAR" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,2" />
+                                            <TextBlock Text="{Binding GearText}"
+                                                       FontFamily="Cascadia Mono, Consolas"
+                                                       FontSize="42"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="SPEED (KM/H)" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,2" />
+                                            <TextBlock Text="{Binding SpeedText}"
+                                                       FontFamily="Cascadia Mono, Consolas"
+                                                       FontSize="30"
+                                                       FontWeight="SemiBold" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0">
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding RpmText}" Style="{StaticResource MonoValueText}" FontSize="12.5" />
+                                                <TextBlock Text="ENGINE RPM" Style="{StaticResource SectionEyebrowText}" Margin="0" />
+                                            </DockPanel>
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding RpmPercent}"
+                                                         Height="14" Background="#1D222D" Foreground="{StaticResource EvoRedBrush}" BorderThickness="0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Pedals + Steering / Dynamics -->
+                                <Grid Margin="0,0,0,12">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="90" />
-                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
 
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                        <TextBlock Text="GEAR" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,2" />
-                                        <TextBlock Text="{Binding GearText}"
-                                                   FontFamily="Cascadia Mono, Consolas"
-                                                   FontSize="42"
-                                                   FontWeight="Bold"
-                                                   Foreground="{StaticResource TextPrimaryBrush}" />
-                                    </StackPanel>
+                                    <!-- Pedals Card -->
+                                    <Border Grid.Column="0" Style="{StaticResource PanelCardStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="PEDAL INPUTS" Style="{StaticResource SectionEyebrowText}" />
 
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="SPEED (KM/H)" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,2" />
-                                        <TextBlock Text="{Binding SpeedText}"
-                                                   FontFamily="Cascadia Mono, Consolas"
-                                                   FontSize="30"
-                                                   FontWeight="SemiBold" />
-                                    </StackPanel>
+                                            <DockPanel Margin="0,2,0,3">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding ThrottlePctText}" Style="{StaticResource MonoValueText}" FontSize="12" />
+                                                <TextBlock Text="Throttle" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </DockPanel>
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding ThrottlePercent}" Height="10" Background="#1D222D" Foreground="#3BD671" BorderThickness="0" Margin="0,0,0,10" />
 
-                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0">
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding RpmText}" Style="{StaticResource MonoValueText}" FontSize="12.5" />
-                                            <TextBlock Text="ENGINE RPM" Style="{StaticResource SectionEyebrowText}" Margin="0" />
-                                        </DockPanel>
-                                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding RpmPercent}"
-                                                     Height="14" Background="#1D222D" Foreground="{StaticResource EvoRedBrush}" BorderThickness="0" />
-                                    </StackPanel>
+                                            <DockPanel Margin="0,2,0,3">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding BrakePctText}" Style="{StaticResource MonoValueText}" FontSize="12" />
+                                                <TextBlock Text="Brake" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </DockPanel>
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding BrakePercent}" Height="10" Background="#1D222D" Foreground="#E10600" BorderThickness="0" Margin="0,0,0,10" />
+
+                                            <DockPanel Margin="0,2,0,3">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding ClutchPctText}" Style="{StaticResource MonoValueText}" FontSize="12" />
+                                                <TextBlock Text="Clutch" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </DockPanel>
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding ClutchPercent}" Height="10" Background="#1D222D" Foreground="#38BDF8" BorderThickness="0" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Dynamics & FFB Card -->
+                                    <Border Grid.Column="2" Style="{StaticResource PanelCardStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="STEERING, FORCES &amp; FFB" Style="{StaticResource SectionEyebrowText}" />
+
+                                            <DockPanel Margin="0,2,0,3">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding SteerAngleText}" Style="{StaticResource MonoValueText}" FontSize="12" />
+                                                <TextBlock Text="Steering Position" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </DockPanel>
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding SteerBarPercent}" Height="8" Background="#1D222D" Foreground="#A3ACB9" BorderThickness="0" Margin="0,0,0,12" />
+
+                                            <DockPanel Margin="0,2,0,3">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding FfbText}" Style="{StaticResource MonoValueText}" FontSize="12" />
+                                                <TextBlock Text="Final FFB Load" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </DockPanel>
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding FfbPercent}" Height="10" Background="#1D222D" Foreground="#F5A623" BorderThickness="0" Margin="0,0,0,12" />
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="LATERAL G" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,2" />
+                                                    <TextBlock Text="{Binding LatGText}" Style="{StaticResource MonoValueText}" FontSize="14" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="LONGITUDINAL G" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,2" />
+                                                    <TextBlock Text="{Binding LongGText}" Style="{StaticResource MonoValueText}" FontSize="14" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
                                 </Grid>
-                            </Border>
 
-                            <!-- Pedals + Steering / Dynamics -->
-                            <Grid Margin="0,0,0,12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="12" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <!-- Pedals Card -->
-                                <Border Grid.Column="0" Style="{StaticResource PanelCardStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="PEDAL INPUTS" Style="{StaticResource SectionEyebrowText}" />
-
-                                        <DockPanel Margin="0,2,0,3">
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding ThrottlePctText}" Style="{StaticResource MonoValueText}" FontSize="12" />
-                                            <TextBlock Text="Throttle" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                                        </DockPanel>
-                                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ThrottlePercent}" Height="10" Background="#1D222D" Foreground="#3BD671" BorderThickness="0" Margin="0,0,0,10" />
-
-                                        <DockPanel Margin="0,2,0,3">
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding BrakePctText}" Style="{StaticResource MonoValueText}" FontSize="12" />
-                                            <TextBlock Text="Brake" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                                        </DockPanel>
-                                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding BrakePercent}" Height="10" Background="#1D222D" Foreground="#E10600" BorderThickness="0" Margin="0,0,0,10" />
-
-                                        <DockPanel Margin="0,2,0,3">
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding ClutchPctText}" Style="{StaticResource MonoValueText}" FontSize="12" />
-                                            <TextBlock Text="Clutch" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                                        </DockPanel>
-                                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ClutchPercent}" Height="10" Background="#1D222D" Foreground="#38BDF8" BorderThickness="0" />
-                                    </StackPanel>
+                                <!-- Electronics & Flags Strip -->
+                                <Border Style="{StaticResource PanelCardStyle}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="180" />
+                                            <ColumnDefinition Width="180" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="VEHICLE FLAGS" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,3" />
+                                            <TextBlock Text="{Binding FlagsText}" Style="{StaticResource MonoValueText}" FontSize="12.5" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="INDICATORS" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,3" />
+                                            <TextBlock Text="{Binding IndicatorsText}" FontSize="12.5" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="CAR DRIVE MODE" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,3" />
+                                            <TextBlock Text="{Binding DriveModeText}" FontSize="12.5" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Grid>
                                 </Border>
-
-                                <!-- Dynamics & FFB Card -->
-                                <Border Grid.Column="2" Style="{StaticResource PanelCardStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="STEERING, FORCES &amp; FFB" Style="{StaticResource SectionEyebrowText}" />
-
-                                        <DockPanel Margin="0,2,0,3">
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding SteerAngleText}" Style="{StaticResource MonoValueText}" FontSize="12" />
-                                            <TextBlock Text="Steering Position" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                                        </DockPanel>
-                                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding SteerBarPercent}" Height="8" Background="#1D222D" Foreground="#A3ACB9" BorderThickness="0" Margin="0,0,0,12" />
-
-                                        <DockPanel Margin="0,2,0,3">
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding FfbText}" Style="{StaticResource MonoValueText}" FontSize="12" />
-                                            <TextBlock Text="Final FFB Load" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                                        </DockPanel>
-                                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding FfbPercent}" Height="10" Background="#1D222D" Foreground="#F5A623" BorderThickness="0" Margin="0,0,0,12" />
-
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0">
-                                                <TextBlock Text="LATERAL G" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,2" />
-                                                <TextBlock Text="{Binding LatGText}" Style="{StaticResource MonoValueText}" FontSize="14" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="1">
-                                                <TextBlock Text="LONGITUDINAL G" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,2" />
-                                                <TextBlock Text="{Binding LongGText}" Style="{StaticResource MonoValueText}" FontSize="14" />
-                                            </StackPanel>
-                                        </Grid>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-
-                            <!-- Electronics & Flags Strip -->
-                            <Border Style="{StaticResource PanelCardStyle}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="180" />
-                                        <ColumnDefinition Width="180" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="VEHICLE FLAGS" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,3" />
-                                        <TextBlock Text="{Binding FlagsText}" Style="{StaticResource MonoValueText}" FontSize="12.5" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="INDICATORS" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,3" />
-                                        <TextBlock Text="{Binding IndicatorsText}" FontSize="12.5" FontWeight="SemiBold" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="CAR DRIVE MODE" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,3" />
-                                        <TextBlock Text="{Binding DriveModeText}" FontSize="12.5" FontWeight="SemiBold" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </StackPanel>
-                    </ScrollViewer>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
 
                     <!-- 3. TCU MODULE WORKSPACE -->
                     <DockPanel Visibility="{Binding IsTcuSelected, Converter={StaticResource BoolToVis}}">
-                        <Border DockPanel.Dock="Top" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,10">
+                        <Border DockPanel.Dock="Top" Height="52" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,0">
                             <DockPanel>
                                 <Border DockPanel.Dock="Right" Background="#0B0D11" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="1" CornerRadius="3" Padding="2" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton GroupName="TcuSub" Content="Configure" Style="{StaticResource SegmentedButtonStyle}"
                                                      IsChecked="{Binding IsModuleSettingsView, Mode=OneWay}"
                                                      Command="{Binding SelectModuleSubViewCommand}" CommandParameter="settings" />
-                                        <RadioButton GroupName="TcuSub" Content="Live Plot &amp; Diagnostics" Style="{StaticResource SegmentedButtonStyle}"
+                                        <RadioButton GroupName="TcuSub" Content="Diagnostics" Style="{StaticResource SegmentedButtonStyle}"
                                                      IsChecked="{Binding IsModuleDiagnosticsView, Mode=OneWay}"
                                                      Command="{Binding SelectModuleSubViewCommand}" CommandParameter="diagnostics" />
                                     </StackPanel>
                                 </Border>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="TCU Autoshifter" Style="{StaticResource PageTitleText}" />
-                                    <TextBlock Text="Load-based automatic transmission with online gear-ratio learning, grade bias, and manual override protection."
-                                               Style="{StaticResource PageSubtitleText}" />
-                                </StackPanel>
+                                <TextBlock Text="TCU Autoshifter" Style="{StaticResource PageTitleText}" VerticalAlignment="Center" />
                             </DockPanel>
                         </Border>
                         <Grid>
@@ -530,23 +571,19 @@
 
                     <!-- 4. BLINKER MODULE WORKSPACE -->
                     <DockPanel Visibility="{Binding IsBlinkerSelected, Converter={StaticResource BoolToVis}}">
-                        <Border DockPanel.Dock="Top" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,10">
+                        <Border DockPanel.Dock="Top" Height="52" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,0">
                             <DockPanel>
                                 <Border DockPanel.Dock="Right" Background="#0B0D11" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="1" CornerRadius="3" Padding="2" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton GroupName="BlinkerSub" Content="Configure" Style="{StaticResource SegmentedButtonStyle}"
                                                      IsChecked="{Binding IsModuleSettingsView, Mode=OneWay}"
                                                      Command="{Binding SelectModuleSubViewCommand}" CommandParameter="settings" />
-                                        <RadioButton GroupName="BlinkerSub" Content="Live Diagnostics" Style="{StaticResource SegmentedButtonStyle}"
+                                        <RadioButton GroupName="BlinkerSub" Content="Diagnostics" Style="{StaticResource SegmentedButtonStyle}"
                                                      IsChecked="{Binding IsModuleDiagnosticsView, Mode=OneWay}"
                                                      Command="{Binding SelectModuleSubViewCommand}" CommandParameter="diagnostics" />
                                     </StackPanel>
                                 </Border>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Auto Turn Indicator Canceller" Style="{StaticResource PageTitleText}" />
-                                    <TextBlock Text="Mechanical stalk simulation with lock-scaled thresholds, hazard protection, and comfort lane-change mode."
-                                               Style="{StaticResource PageSubtitleText}" />
-                                </StackPanel>
+                                <TextBlock Text="Turn Blinker" Style="{StaticResource PageTitleText}" VerticalAlignment="Center" />
                             </DockPanel>
                         </Border>
                         <Grid>
@@ -559,23 +596,19 @@
 
                     <!-- 5. FFB MODULE WORKSPACE -->
                     <DockPanel Visibility="{Binding IsFfbSelected, Converter={StaticResource BoolToVis}}">
-                        <Border DockPanel.Dock="Top" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,10">
+                        <Border DockPanel.Dock="Top" Height="52" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,0">
                             <DockPanel>
                                 <Border DockPanel.Dock="Right" Background="#0B0D11" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="1" CornerRadius="3" Padding="2" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton GroupName="FfbSub" Content="Configure" Style="{StaticResource SegmentedButtonStyle}"
                                                      IsChecked="{Binding IsModuleSettingsView, Mode=OneWay}"
                                                      Command="{Binding SelectModuleSubViewCommand}" CommandParameter="settings" />
-                                        <RadioButton GroupName="FfbSub" Content="Histogram &amp; Live Meter" Style="{StaticResource SegmentedButtonStyle}"
+                                        <RadioButton GroupName="FfbSub" Content="Diagnostics" Style="{StaticResource SegmentedButtonStyle}"
                                                      IsChecked="{Binding IsModuleDiagnosticsView, Mode=OneWay}"
                                                      Command="{Binding SelectModuleSubViewCommand}" CommandParameter="diagnostics" />
                                     </StackPanel>
                                 </Border>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Force Feedback (FFB) Helpers" Style="{StaticResource PageTitleText}" />
-                                    <TextBlock Text="333 Hz clipping meter, outlier-filtered P99 histogram, live car gain sync, and conservative hotkey nudger."
-                                               Style="{StaticResource PageSubtitleText}" />
-                                </StackPanel>
+                                <TextBlock Text="FFB Helpers" Style="{StaticResource PageTitleText}" VerticalAlignment="Center" />
                             </DockPanel>
                         </Border>
                         <Grid>
@@ -586,11 +619,11 @@
                         </Grid>
                     </DockPanel>
 
-                    <!-- 6. BINDINGS (Filtered) -->
-                    <DockPanel Visibility="{Binding IsBindingsSelected, Converter={StaticResource BoolToVis}}" Margin="20,18">
-                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <!-- 6. BINDINGS (Clean Row Cards — No DataGrids) -->
+                    <DockPanel Visibility="{Binding IsBindingsSelected, Converter={StaticResource BoolToVis}}">
+                        <Border DockPanel.Dock="Top" Height="52" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,0">
                             <DockPanel>
-                                <Border DockPanel.Dock="Right" Background="#12151C" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="1" CornerRadius="3" Padding="2" VerticalAlignment="Center">
+                                <Border DockPanel.Dock="Right" Background="#0B0D11" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="1" CornerRadius="3" Padding="2" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton GroupName="BindFilter" Content="Essentials" Style="{StaticResource SegmentedButtonStyle}" IsChecked="{Binding IsFilterEssentials, Mode=OneWay}" Command="{Binding SelectBindingsFilterCommand}" CommandParameter="Essentials" />
                                         <RadioButton GroupName="BindFilter" Content="TCU" Style="{StaticResource SegmentedButtonStyle}" IsChecked="{Binding IsFilterTcu, Mode=OneWay}" Command="{Binding SelectBindingsFilterCommand}" CommandParameter="TCU" />
@@ -601,205 +634,335 @@
                                         <RadioButton GroupName="BindFilter" Content="All" Style="{StaticResource SegmentedButtonStyle}" IsChecked="{Binding IsFilterAll, Mode=OneWay}" Command="{Binding SelectBindingsFilterCommand}" CommandParameter="All" />
                                     </StackPanel>
                                 </Border>
-                                <StackPanel>
-                                    <TextBlock Text="Input &amp; Output Bindings" Style="{StaticResource PageTitleText}" />
-                                    <TextBlock Text="Essentials hides H-shifter gates and gear slots until you select H-Shifter or All."
-                                               Style="{StaticResource PageSubtitleText}" />
-                                </StackPanel>
+                                <TextBlock Text="Bindings" Style="{StaticResource PageTitleText}" VerticalAlignment="Center" />
                             </DockPanel>
-                        </StackPanel>
+                        </Border>
 
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="12" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="20,16">
+                                <!-- INPUT BINDINGS CARD -->
+                                <Border Style="{StaticResource PanelCardStyle}" Padding="14,12,14,4" Margin="0,0,0,14">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <TextBlock Text="WHEEL &amp; KEYBOARD INPUTS" Style="{StaticResource SectionEyebrowText}" Margin="0" VerticalAlignment="Center"
+                                                       ToolTip="Physical wheel buttons, paddles, H-shifter gates, or keyboard keys that EvoCompanion listens to passively." />
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding FilteredInputBindingRows}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
 
-                            <DockPanel Grid.Row="0">
-                                <TextBlock DockPanel.Dock="Top" Text="HARDWARE &amp; KEYBOARD INPUTS (PASSIVE LISTENER)" Style="{StaticResource SectionEyebrowText}" />
-                                <DataGrid ItemsSource="{Binding FilteredInputBindingRows}"
-                                          AutoGenerateColumns="False"
-                                          CanUserAddRows="False"
-                                          IsReadOnly="True">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="MODULE" Binding="{Binding ModuleGroup}" Width="80" />
-                                        <DataGridTextColumn Header="INPUT" Binding="{Binding DisplayName}" Width="190" />
-                                        <DataGridTextColumn Header="ID" Binding="{Binding InputId}" Width="155" />
-                                        <DataGridTextColumn Header="ASSIGNED" Binding="{Binding BindingSummary}" Width="*" />
-                                        <DataGridTemplateColumn Header="ACTIONS" Width="140">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Button Content="Learn" Command="{Binding LearnCommand}" Padding="10,2" Margin="0,0,4,0" />
-                                                        <Button Content="Clear" Command="{Binding ClearCommand}" Padding="8,2" />
-                                                    </StackPanel>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                    </DataGrid.Columns>
-                                </DataGrid>
-                            </DockPanel>
+                                                            <!-- Left: Human Name + Module Badge -->
+                                                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding InputId}">
+                                                                <Border Style="{StaticResource ModuleBadgeStyle}" Margin="0,0,10,0">
+                                                                    <TextBlock Text="{Binding ModuleTag}" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                                </Border>
+                                                                <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" />
+                                                            </StackPanel>
 
-                            <DockPanel Grid.Row="2">
-                                <TextBlock DockPanel.Dock="Top" Text="VIRTUAL OUTPUT ACTIONS (SENDINPUT / VJOY)" Style="{StaticResource SectionEyebrowText}" />
-                                <DataGrid ItemsSource="{Binding FilteredActionBindingRows}"
-                                          AutoGenerateColumns="False"
-                                          CanUserAddRows="False">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="MODULE" Binding="{Binding ModuleGroup}" IsReadOnly="True" Width="80" />
-                                        <DataGridTextColumn Header="ACTION ID" Binding="{Binding ActionId}" IsReadOnly="True" Width="170" />
-                                        <DataGridTemplateColumn Header="TYPE" Width="125">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <ComboBox ItemsSource="{Binding AvailableOutputKinds}"
-                                                              SelectedItem="{Binding OutputKind, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                              Margin="2,1" />
+                                                            <!-- Middle: Recessed Assignment Pill -->
+                                                            <Border Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border" BasedOn="{StaticResource BindingPillStyle}">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsLearning}" Value="True">
+                                                                                <Setter Property="BorderBrush" Value="{StaticResource EvoRedBrush}" />
+                                                                                <Setter Property="Background" Value="#251316" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
+                                                                <TextBlock Text="{Binding BindingSummary}" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" HorizontalAlignment="Center">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsBound}" Value="True">
+                                                                                    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding IsLearning}" Value="True">
+                                                                                    <Setter Property="Foreground" Value="#FFD166" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                            </Border>
+
+                                                            <!-- Right: 1-Click Bind + Clear -->
+                                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Button Content="Bind" Command="{Binding LearnCommand}" Padding="12,4" Margin="0,0,6,0"
+                                                                        ToolTip="Click, then press any key, wheel button, or axis." />
+                                                                <Button Content="×" Command="{Binding ClearCommand}" Padding="8,4" FontWeight="Bold"
+                                                                        ToolTip="Clear binding" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Border>
                                                 </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="TARGET KEY / VJOY (CLICK LEARN KEY OR TYPE 1:1)" Binding="{Binding OutputArg, UpdateSourceTrigger=PropertyChanged}" Width="*" />
-                                        <DataGridTemplateColumn Header="ACTIONS" Width="215">
-                                            <DataGridTemplateColumn.CellTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- OUTPUT ACTIONS CARD -->
+                                <Border Style="{StaticResource PanelCardStyle}" Padding="14,12,14,4">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <TextBlock Text="VIRTUAL OUTPUTS TO AC EVO" Style="{StaticResource SectionEyebrowText}" Margin="0" VerticalAlignment="Center"
+                                                       ToolTip="Keyboard keys or vJoy buttons that EvoCompanion sends to AC EVO when shifting, cancelling blinkers, or nudging FFB." />
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding FilteredActionBindingRows}">
+                                            <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Button Content="Learn Key" Command="{Binding LearnKeyCommand}" Padding="8,2" Margin="0,0,4,0" />
-                                                        <Button Content="Apply" Command="{Binding ApplyCommand}" Padding="8,2" Margin="0,0,4,0" />
-                                                        <Button Content="Clear" Command="{Binding ClearCommand}" Padding="8,2" />
-                                                    </StackPanel>
+                                                    <Border BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+                                                        <StackPanel>
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+
+                                                                <!-- Left: Human Name + Module Badge -->
+                                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding ActionId}">
+                                                                    <Border Style="{StaticResource ModuleBadgeStyle}" Margin="0,0,10,0">
+                                                                        <TextBlock Text="{Binding ModuleTag}" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                                    </Border>
+                                                                    <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" />
+                                                                </StackPanel>
+
+                                                                <!-- Middle: Recessed Assignment Pill -->
+                                                                <Border Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                                                                    <Border.Style>
+                                                                        <Style TargetType="Border" BasedOn="{StaticResource BindingPillStyle}">
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsLearning}" Value="True">
+                                                                                    <Setter Property="BorderBrush" Value="{StaticResource EvoRedBrush}" />
+                                                                                    <Setter Property="Background" Value="#251316" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Border.Style>
+                                                                    <TextBlock Text="{Binding DisplayAssignment}" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" HorizontalAlignment="Center">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="TextBlock">
+                                                                                <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsBound}" Value="True">
+                                                                                        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                                                                    </DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding IsLearning}" Value="True">
+                                                                                        <Setter Property="Foreground" Value="#FFD166" />
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
+                                                                </Border>
+
+                                                                <!-- Right: 1-Click Bind Key + Optional vJoy + Clear -->
+                                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <Button Content="Bind Key" Command="{Binding LearnKeyCommand}" Padding="10,4" Margin="0,0,6,0"
+                                                                            ToolTip="Click, then press the keyboard key bound in AC EVO." />
+                                                                    <Button Content="vJoy" Command="{Binding ToggleVJoyEditorCommand}" Padding="9,4" Margin="0,0,6,0"
+                                                                            ToolTip="Assign a vJoy virtual button or axis (e.g. 1:1) instead of a keyboard key." />
+                                                                    <Button Content="×" Command="{Binding ClearCommand}" Padding="8,4" FontWeight="Bold"
+                                                                            ToolTip="Clear output binding" />
+                                                                </StackPanel>
+                                                            </Grid>
+
+                                                            <!-- Inline vJoy Editor (only visible when vJoy is toggled) -->
+                                                            <Border Visibility="{Binding IsEditingVJoy, Converter={StaticResource BoolToVis}}"
+                                                                    Background="#0E1117"
+                                                                    BorderBrush="{StaticResource BorderBrushDark}"
+                                                                    BorderThickness="1"
+                                                                    CornerRadius="2"
+                                                                    Padding="10,6"
+                                                                    Margin="0,8,0,0">
+                                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                                    <TextBlock Text="vJoy Target:" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                                    <ComboBox Width="115"
+                                                                              ItemsSource="{Binding VJoyKinds}"
+                                                                              SelectedItem="{Binding VJoyKind, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                              Margin="0,0,8,0" />
+                                                                    <TextBox Width="80"
+                                                                             Text="{Binding VJoyArg, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                             Margin="0,0,8,0"
+                                                                             ToolTip="Format: Device:Button or Device:Axis (e.g. 1:1)" />
+                                                                    <Button Content="Apply" Command="{Binding ApplyVJoyCommand}" Padding="10,4" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </StackPanel>
+                                                    </Border>
                                                 </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                    </DataGrid.Columns>
-                                </DataGrid>
-                            </DockPanel>
-                        </Grid>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
                     </DockPanel>
 
-                    <!-- 7. HUD OVERLAYS (Card-based with live Opacity & Scale sliders) -->
-                    <ScrollViewer Visibility="{Binding IsOverlaysSelected, Converter={StaticResource BoolToVis}}"
-                                  VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="20,18">
-                            <TextBlock Text="Click-Through HUD Overlays" Style="{StaticResource PageTitleText}" />
-                            <TextBlock Text="Overlays never steal focus and require AC EVO in Borderless or Windowed display mode. Press ESC anytime to exit Edit Layout."
-                                       Style="{StaticResource PageSubtitleText}" Margin="0,2,0,16" />
+                    <!-- 7. HUD OVERLAYS -->
+                    <DockPanel Visibility="{Binding IsOverlaysSelected, Converter={StaticResource BoolToVis}}">
+                        <Border DockPanel.Dock="Top" Height="52" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,0">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right"
+                                        Content="Reset Layout"
+                                        Command="{Binding ResetOverlayLayoutsCommand}"
+                                        VerticalAlignment="Center"
+                                        ToolTip="Resets overlay positions, opacity (90%), and scale (100%) back to defaults. Does not affect bindings." />
+                                <TextBlock Text="HUD Overlays" Style="{StaticResource PageTitleText}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
 
-                            <!-- Global Overlay Controls Bar -->
-                            <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,14">
-                                <WrapPanel Orientation="Horizontal">
-                                    <CheckBox Content="Edit Layout (drag overlays on screen · ESC to exit)"
-                                              IsChecked="{Binding EditOverlayLayoutMode}"
-                                              FontWeight="SemiBold"
-                                              Margin="0,4,24,4"
-                                              ToolTip="Shows the 20 px alignment grid and unlocks overlay dragging over AC EVO. Press ESC anytime to lock back to click-through." />
-                                    <CheckBox Content="Snap to Grid &amp; Center Crosshair"
-                                              IsChecked="{Binding SnapOverlaysToGrid}"
-                                              Margin="0,4,24,4"
-                                              ToolTip="Snaps overlay edges and centers to the 20 px grid and screen center crosshair." />
-                                    <CheckBox Content="Hide when AC EVO is closed"
-                                              IsChecked="{Binding HideOverlaysWhenGameNotRunning}"
-                                              Margin="0,4,0,4"
-                                              ToolTip="Automatically hides all overlay windows whenever Assetto Corsa EVO is not running." />
-                                </WrapPanel>
-                            </Border>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="20,16">
+                                <!-- Global Overlay Controls Bar -->
+                                <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,12">
+                                    <WrapPanel Orientation="Horizontal">
+                                        <CheckBox Content="Edit Layout"
+                                                  IsChecked="{Binding EditOverlayLayoutMode}"
+                                                  FontWeight="SemiBold"
+                                                  Margin="0,4,24,4"
+                                                  ToolTip="Shows the 20 px alignment grid and unlocks overlay dragging over AC EVO. Press ESC anytime to lock back to click-through." />
+                                        <CheckBox Content="Snap to Grid"
+                                                  IsChecked="{Binding SnapOverlaysToGrid}"
+                                                  Margin="0,4,24,4"
+                                                  ToolTip="Snaps overlay edges and centers to the 20 px grid and screen center crosshair." />
+                                        <CheckBox Content="Hide when AC EVO is closed"
+                                                  IsChecked="{Binding HideOverlaysWhenGameNotRunning}"
+                                                  Margin="0,4,0,4"
+                                                  ToolTip="Automatically hides all overlay windows whenever Assetto Corsa EVO is not running." />
+                                    </WrapPanel>
+                                </Border>
 
-                            <!-- Per-Widget Cards -->
-                            <ItemsControl ItemsSource="{Binding OverlayRows}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,10">
-                                            <Grid>
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                </Grid.RowDefinitions>
+                                <!-- Per-Widget Cards -->
+                                <ItemsControl ItemsSource="{Binding OverlayRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource PanelCardStyle}" Margin="0,0,0,10">
+                                                <Grid>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
 
-                                                <DockPanel Grid.Row="0" Margin="0,0,0,10">
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding WidgetId}" Style="{StaticResource MonoValueText}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
-                                                    <CheckBox Content="{Binding DisplayName}" IsChecked="{Binding Enabled}" FontSize="13.5" FontWeight="SemiBold" />
-                                                </DockPanel>
+                                                    <CheckBox Grid.Row="0"
+                                                              Content="{Binding DisplayName}"
+                                                              IsChecked="{Binding Enabled}"
+                                                              FontSize="13"
+                                                              FontWeight="SemiBold"
+                                                              Margin="0,0,0,10" />
 
-                                                <Grid Grid.Row="1">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="16" />
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="16" />
-                                                        <ColumnDefinition Width="72" />
-                                                        <ColumnDefinition Width="8" />
-                                                        <ColumnDefinition Width="72" />
-                                                        <ColumnDefinition Width="8" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
+                                                    <Grid Grid.Row="1">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="16" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="16" />
+                                                            <ColumnDefinition Width="72" />
+                                                            <ColumnDefinition Width="8" />
+                                                            <ColumnDefinition Width="72" />
+                                                            <ColumnDefinition Width="8" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
 
-                                                    <StackPanel Grid.Column="0">
-                                                        <DockPanel Margin="0,0,0,2">
-                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding OpacityDisplay}" Style="{StaticResource MonoValueText}" FontSize="11" />
-                                                            <TextBlock Text="OPACITY" Style="{StaticResource SectionEyebrowText}" Margin="0" />
-                                                        </DockPanel>
-                                                        <Slider Minimum="0.20" Maximum="1.00" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding Opacity}" />
-                                                    </StackPanel>
+                                                        <StackPanel Grid.Column="0">
+                                                            <DockPanel Margin="0,0,0,2">
+                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding OpacityDisplay}" Style="{StaticResource MonoValueText}" FontSize="11" />
+                                                                <TextBlock Text="OPACITY" Style="{StaticResource SectionEyebrowText}" Margin="0" />
+                                                            </DockPanel>
+                                                            <Slider Minimum="0.20" Maximum="1.00" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding Opacity}" />
+                                                        </StackPanel>
 
-                                                    <StackPanel Grid.Column="2">
-                                                        <DockPanel Margin="0,0,0,2">
-                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding ScaleDisplay}" Style="{StaticResource MonoValueText}" FontSize="11" />
-                                                            <TextBlock Text="SCALE" Style="{StaticResource SectionEyebrowText}" Margin="0" />
-                                                        </DockPanel>
-                                                        <Slider Minimum="0.60" Maximum="2.00" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding Scale}" />
-                                                    </StackPanel>
+                                                        <StackPanel Grid.Column="2">
+                                                            <DockPanel Margin="0,0,0,2">
+                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding ScaleDisplay}" Style="{StaticResource MonoValueText}" FontSize="11" />
+                                                                <TextBlock Text="SCALE" Style="{StaticResource SectionEyebrowText}" Margin="0" />
+                                                            </DockPanel>
+                                                            <Slider Minimum="0.60" Maximum="2.00" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding Scale}" />
+                                                        </StackPanel>
 
-                                                    <StackPanel Grid.Column="4">
-                                                        <TextBlock Text="LEFT (PX)" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,2" />
-                                                        <TextBox Text="{Binding Left, StringFormat='{}{0:F0}'}" />
-                                                    </StackPanel>
+                                                        <StackPanel Grid.Column="4">
+                                                            <TextBlock Text="LEFT (PX)" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,2" />
+                                                            <TextBox Text="{Binding Left, StringFormat='{}{0:F0}'}" />
+                                                        </StackPanel>
 
-                                                    <StackPanel Grid.Column="6">
-                                                        <TextBlock Text="TOP (PX)" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,2" />
-                                                        <TextBox Text="{Binding Top, StringFormat='{}{0:F0}'}" />
-                                                    </StackPanel>
+                                                        <StackPanel Grid.Column="6">
+                                                            <TextBlock Text="TOP (PX)" Style="{StaticResource SectionEyebrowText}" Margin="0,0,0,2" />
+                                                            <TextBox Text="{Binding Top, StringFormat='{}{0:F0}'}" />
+                                                        </StackPanel>
 
-                                                    <Button Grid.Column="8" Content="Apply XY" Command="{Binding ApplyCommand}" VerticalAlignment="Bottom" Padding="10,5" />
+                                                        <Button Grid.Column="8" Content="Apply XY" Command="{Binding ApplyCommand}" VerticalAlignment="Bottom" Padding="10,5" />
+                                                    </Grid>
                                                 </Grid>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </ScrollViewer>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
 
-                    <!-- 8. SETUP & LOGS -->
-                    <TabControl Visibility="{Binding IsSetupSelected, Converter={StaticResource BoolToVis}}"
-                                Margin="14,12"
-                                BorderThickness="1">
-                        <TabItem Header="Setup Guide">
-                            <shell:FirstRunWizardView DataContext="{Binding FirstRunWizard}" />
-                        </TabItem>
-                        <TabItem Header="Diagnostic Log &amp; Config">
-                            <DockPanel Margin="12">
+                    <!-- 8. SETUP & LOGS (Segmented Header — Zero TabControl) -->
+                    <DockPanel Visibility="{Binding IsSetupSelected, Converter={StaticResource BoolToVis}}">
+                        <Border DockPanel.Dock="Top" Height="52" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,0">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Background="#0B0D11" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="1" CornerRadius="3" Padding="2" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton GroupName="SetupSub" Content="Setup" Style="{StaticResource SegmentedButtonStyle}"
+                                                     IsChecked="{Binding IsSetupGuideView, Mode=OneWay}"
+                                                     Command="{Binding SelectSetupSubViewCommand}" CommandParameter="setup" />
+                                        <RadioButton GroupName="SetupSub" Content="Logs" Style="{StaticResource SegmentedButtonStyle}"
+                                                     IsChecked="{Binding IsSetupLogsView, Mode=OneWay}"
+                                                     Command="{Binding SelectSetupSubViewCommand}" CommandParameter="logs" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="Setup &amp; Logs" Style="{StaticResource PageTitleText}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+
+                        <Grid>
+                            <!-- Setup Guide Sub-View -->
+                            <shell:FirstRunWizardView DataContext="{Binding FirstRunWizard}"
+                                                      Visibility="{Binding DataContext.IsSetupGuideView, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" />
+
+                            <!-- Diagnostic Logs Sub-View -->
+                            <DockPanel Visibility="{Binding IsSetupLogsView, Converter={StaticResource BoolToVis}}" Margin="20,16">
                                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                         <Button Content="Open Config Folder" Command="{Binding OpenConfigFolderCommand}" Margin="0,0,8,0"
                                                 ToolTip="Opens %AppData%\EvoCompanion where settings.json, bindings.json, and per-car profiles are stored." />
                                         <Button Content="Copy Log" Command="{Binding CopyLogCommand}" />
                                     </StackPanel>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Runtime Diagnostic Log" FontSize="14" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding ConfigDirPath, StringFormat='Config directory: {0}'}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
-                                    </StackPanel>
+                                    <TextBlock Text="{Binding ConfigDirPath}"
+                                               Style="{StaticResource MonoValueText}"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                                 <TextBox Text="{Binding LogText, Mode=OneWay}"
                                          IsReadOnly="True"
+                                         VerticalContentAlignment="Top"
+                                         HorizontalContentAlignment="Left"
                                          VerticalScrollBarVisibility="Auto"
                                          HorizontalScrollBarVisibility="Auto"
                                          FontFamily="Cascadia Mono, Consolas"
                                          FontSize="11.5"
                                          Background="#0A0C10"
                                          Foreground="#C8D1DF"
-                                         Padding="8" />
+                                         Padding="10,8" />
                             </DockPanel>
-                        </TabItem>
-                    </TabControl>
+                        </Grid>
+                    </DockPanel>
                 </Grid>
             </DockPanel>
         </Grid>

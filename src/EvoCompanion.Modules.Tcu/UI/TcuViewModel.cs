@@ -75,8 +75,8 @@ public sealed partial class TcuViewModel : ObservableObject
     [ObservableProperty] private TcuMode _selectedMode = TcuMode.Comfort;
     [ObservableProperty] private CarTcuPolicy _carPolicy = CarTcuPolicy.AutoDetect;
     [ObservableProperty] private double _aggressivenessPercent;
-    [ObservableProperty] private string _aggressivenessPreviewText = "Effective U(L): 0%: 30% | 50%: 48% | 100%: 88% RPM";
-    [ObservableProperty] private string _carPolicyStatusText = "AutoDetect: Road cars enabled, GT/Race cars disabled automatically.";
+    [ObservableProperty] private string _aggressivenessPreviewText = "0%: 30% · 50%: 48% · 100%: 88% RPM (0%)";
+    [ObservableProperty] private string _carPolicyStatusText = "Waiting for vehicle";
     [ObservableProperty] private TcuOutputMode _outputMode = TcuOutputMode.Sequential;
     [ObservableProperty] private HShifterMode _hShifterMode = HShifterMode.Off;
     [ObservableProperty] private YieldResumeMode _yieldResume = YieldResumeMode.AutoNeutral;
@@ -133,10 +133,25 @@ public sealed partial class TcuViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void SaveGlobal() => Save(SettingsScope.Global, isAuto: false);
+    private void SaveForCurrentCar() => Save(SettingsScope.CurrentCar, isAuto: false);
 
     [RelayCommand]
-    private void SaveForCurrentCar() => Save(SettingsScope.CurrentCar, isAuto: false);
+    private void ResetDefaults()
+    {
+        var globalCurrent = _ctx.GetSettings<TcuSettings>(TcuModule.ModuleId, SettingsScope.Global);
+        var globalDefaults = new TcuSettings { LearnedRatios = globalCurrent.LearnedRatios };
+        _ctx.SaveSettings(TcuModule.ModuleId, globalDefaults, SettingsScope.Global);
+
+        if (_ctx.CurrentSession is not null)
+        {
+            var carCurrent = _ctx.GetSettings<TcuSettings>(TcuModule.ModuleId, SettingsScope.CurrentCar);
+            var carDefaults = new TcuSettings { LearnedRatios = carCurrent.LearnedRatios };
+            _ctx.SaveSettings(TcuModule.ModuleId, carDefaults, SettingsScope.CurrentCar);
+        }
+
+        LoadFromSettings();
+        StatusMessage = "Defaults restored.";
+    }
 
     private void LoadFromSettings()
     {
@@ -248,7 +263,7 @@ public sealed partial class TcuViewModel : ObservableObject
         };
 
         _ctx.SaveSettings(TcuModule.ModuleId, updated, scope);
-        StatusMessage = isAuto ? "Applied automatically (Global)." : $"Saved TCU settings ({scope}).";
+        StatusMessage = isAuto ? "Saved." : "Saved for car.";
     }
 
     private void UpdateBindingConflictWarning()
@@ -283,10 +298,10 @@ public sealed partial class TcuViewModel : ObservableObject
             ? (diag.ActiveHolds == TcuHoldFlags.None ? "Cruising" : $"{diag.ActiveHolds} | Cruising")
             : diag.ActiveHolds.ToString();
         CarPolicyStatusText = string.IsNullOrWhiteSpace(diag.CurrentCarName)
-            ? "AutoDetect: Road cars enabled, GT/Race cars disabled automatically."
+            ? "Waiting for vehicle"
             : diag.State == TcuState.DisabledForCar
-                ? $"Car: {diag.CurrentCarName} — TCU OFF ({(diag.IsRaceCarAutoDetected ? "Auto-detected Race Car" : "Disabled for car")})"
-                : $"Car: {diag.CurrentCarName} — TCU ON ({(diag.IsRaceCarAutoDetected ? "Race car forced ON" : "Road car")})";
+                ? $"{diag.CurrentCarName} · Auto-Disabled"
+                : $"{diag.CurrentCarName} · Active";
         LastDecisionText = $"{diag.LastDecision.Kind}x{diag.LastDecision.Steps} ({diag.LastDecision.Reason})";
         ShiftCount = diag.ShiftCount;
         LearnedRatiosText = diag.LearnedRatios.Count == 0
@@ -448,6 +463,6 @@ public sealed partial class TcuViewModel : ObservableObject
         var (up, _) = previewProfile.ComputeEffectiveCurveArrays(0.98f);
         AggressivenessPreviewText = string.Create(
             CultureInfo.InvariantCulture,
-            $"Effective upshift: 0%→{up[0] * 100f:F0}% | 50%→{up[2] * 100f:F0}% | 100%→{up[4] * 100f:F0}% RPM ({AggressivenessPercent:+0.#;-0.#;0}%)");
+            $"0%: {up[0] * 100f:F0}% · 50%: {up[2] * 100f:F0}% · 100%: {up[4] * 100f:F0}% RPM ({AggressivenessPercent:+0.#;-0.#;0}%)");
     }
 }

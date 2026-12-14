@@ -7,8 +7,10 @@
             <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,10" Margin="0,0,0,12">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="Save for Current Car" Command="{Binding SaveForCurrentCarCommand}" Margin="0,0,8,0" />
-                        <Button Content="Reset Defaults" Command="{Binding ResetDefaultsCommand}" />
+                        <Button Content="Save for Car" Command="{Binding SaveForCurrentCarCommand}" Margin="0,0,8,0"
+                                ToolTip="Saves these Blinker settings specifically for the car you are currently driving." />
+                        <Button Content="Reset Defaults" Command="{Binding ResetDefaultsCommand}"
+                                ToolTip="Restores Blinker settings to defaults (does not affect bindings)." />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="◀" FontSize="20" Foreground="{Binding LeftArrowBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
@@ -24,7 +26,7 @@
             <!-- ESSENTIALS -->
             <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,12" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="ESSENTIALS · SELF-CANCELLING THRESHOLDS &amp; COMFORT MODE" FontSize="10.5" FontWeight="Bold" Foreground="#737D8F" Margin="0,0,0,10" />
+                    <TextBlock Text="SELF-CANCELLING THRESHOLDS &amp; COMFORT MODE" FontSize="10.5" FontWeight="Bold" Foreground="#737D8F" Margin="0,0,0,10" />
 
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
@@ -58,10 +60,10 @@
                         <ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{Binding SteerSourceModes}" SelectedItem="{Binding SteerSource}" Margin="0,3" />
                     </Grid>
 
-                    <CheckBox Content="Scale Arm / Return angles automatically with car steering lock"
+                    <CheckBox Content="Scale angles with car steering lock"
                               IsChecked="{Binding ScaleWithLock}" Margin="0,4"
                               ToolTip="Scales thresholds proportionally for quicker race-car racks (auto-estimated live from AC EVO steering telemetry)." />
-                    <CheckBox Content="Enable Comfort Lane-Change Auto-Cancel (motorway quick-tap)"
+                    <CheckBox Content="Comfort lane-change auto-cancel"
                               IsChecked="{Binding ComfortEnabled}" Margin="0,6,0,8"
                               ToolTip="Cancels a gentle lane-change signal after Comfort Duration when activated above Comfort Min Speed and steering returns near center." />
 

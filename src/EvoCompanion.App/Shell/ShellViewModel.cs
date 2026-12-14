@@ -12,6 +12,13 @@ using EvoCompanion.Core.Config;
 using EvoCompanion.Core.Input;
 using EvoCompanion.Core.Modules;
 using EvoCompanion.Core.Telemetry;
+using EvoCompanion.Modules.Blinker;
+using EvoCompanion.Modules.Blinker.Logic;
+using EvoCompanion.Modules.Ffb;
+using EvoCompanion.Modules.Ffb.Logic;
+using EvoCompanion.Modules.Tcu;
+using EvoCompanion.Modules.Tcu.Logic;
+using EvoCompanion.Modules.Tcu.UI;
 using EvoCompanion.Telemetry.Mock.Scenarios;
 
 namespace EvoCompanion.App.Shell;
@@ -24,6 +31,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private static readonly SolidColorBrush MutedSlateBrush = new(Color.FromRgb(0x73, 0x7D, 0x8F));
     private static readonly SolidColorBrush NeutralBtnBrush = new(Color.FromRgb(0x1A, 0x1F, 0x29));
     private static readonly SolidColorBrush NeutralBorderBrush = new(Color.FromRgb(0x2C, 0x32, 0x40));
+    private static readonly SolidColorBrush WhiteBrush = new(Color.FromRgb(0xFF, 0xFF, 0xFF));
 
     private readonly Bootstrapper _app;
     private readonly OverlayManager _overlayManager;
@@ -87,6 +95,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     // Navigation & sub-views
     [ObservableProperty] private string _selectedNav = "dashboard";
     [ObservableProperty] private bool _isModuleSettingsView = true;
+    [ObservableProperty] private bool _isSetupGuideView = true;
     [ObservableProperty] private string _selectedBindingsFilter = "Essentials";
 
     public bool IsDashboardSelected => SelectedNav == "dashboard";
@@ -98,6 +107,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public bool IsOverlaysSelected => SelectedNav == "overlays";
     public bool IsSetupSelected => SelectedNav == "setup";
     public bool IsModuleDiagnosticsView => !IsModuleSettingsView;
+    public bool IsSetupLogsView => !IsSetupGuideView;
 
     public bool IsFilterEssentials => SelectedBindingsFilter == "Essentials";
     public bool IsFilterTcu => SelectedBindingsFilter == "TCU";
@@ -110,11 +120,24 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     // Persistent Top Bar state
     [ObservableProperty] private string _connectionBadgeText = "WAITING";
     [ObservableProperty] private Brush _connectionBadgeBrush = MutedSlateBrush;
+    [ObservableProperty] private bool _outputsActive = true;
+    [ObservableProperty] private string _outputsButtonText = "Outputs Active";
+    [ObservableProperty] private Brush _outputsDotBrush = LiveGreenBrush;
+    [ObservableProperty] private Brush _outputsButtonBg = NeutralBtnBrush;
+    [ObservableProperty] private Brush _outputsButtonBorder = NeutralBorderBrush;
     [ObservableProperty] private bool _killSwitchEngaged;
     [ObservableProperty] private string _killSwitchButtonText = "Kill Switch";
     [ObservableProperty] private Brush _killSwitchButtonBg = NeutralBtnBrush;
     [ObservableProperty] private Brush _killSwitchButtonBorder = NeutralBorderBrush;
     [ObservableProperty] private string _configDirPath = string.Empty;
+
+    // Dashboard Live Module Status
+    [ObservableProperty] private string _tcuLiveBadgeText = "--";
+    [ObservableProperty] private string _tcuLiveDetailText = "Suspended";
+    [ObservableProperty] private string _blinkerLiveBadgeText = "OFF";
+    [ObservableProperty] private string _blinkerLiveDetailText = "Idle";
+    [ObservableProperty] private string _ffbLiveBadgeText = "0% Peak";
+    [ObservableProperty] private string _ffbLiveDetailText = "Gain 100%";
 
     [ObservableProperty] private bool _hideOverlaysWhenGameNotRunning = true;
     [ObservableProperty] private bool _editOverlayLayoutMode;
@@ -177,6 +200,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     partial void OnIsModuleSettingsViewChanged(bool value) => OnPropertyChanged(nameof(IsModuleDiagnosticsView));
+    partial void OnIsSetupGuideViewChanged(bool value) => OnPropertyChanged(nameof(IsSetupLogsView));
 
     partial void OnSelectedBindingsFilterChanged(string value)
     {
@@ -203,6 +227,38 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void SelectModuleSubView(string subView)
     {
         IsModuleSettingsView = !string.Equals(subView, "diagnostics", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [RelayCommand]
+    private void SelectSetupSubView(string subView)
+    {
+        IsSetupGuideView = !string.Equals(subView, "logs", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [RelayCommand]
+    private void ResetOverlayLayouts()
+    {
+        _overlayManager.ResetAllLayouts();
+        EditOverlayLayoutMode = _overlayManager.IsEditLayoutMode;
+        SnapOverlaysToGrid = _overlayManager.SnapToGrid;
+        HideOverlaysWhenGameNotRunning = _app.AppSettings.HideOverlaysWhenGameNotRunning;
+        BuildOverlayRows();
+        NotificationBanner = "Overlay layouts reset to defaults.";
+    }
+
+    [RelayCommand]
+    private void ToggleOutputsSafety()
+    {
+        if (_app.DispatcherService.MasterEnabled && !_app.DispatcherService.KillSwitchEngaged)
+        {
+            _app.DispatcherService.EngageKillSwitch();
+            _app.DispatcherService.ReleaseAll();
+        }
+        else
+        {
+            _app.DispatcherService.MasterEnabled = true;
+            _app.DispatcherService.DisengageKillSwitch();
+        }
     }
 
     [RelayCommand]
@@ -338,8 +394,15 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         VJoyStatus = _app.DispatcherService.IsVJoyAvailable ? "Available" : "Not Installed (optional)";
 
         var ks = _app.DispatcherService.KillSwitchEngaged;
+        var active = _app.DispatcherService.MasterEnabled && !ks;
+        OutputsActive = active;
+        OutputsButtonText = active ? "Outputs Active" : "OUTPUTS PAUSED";
+        OutputsDotBrush = active ? LiveGreenBrush : WhiteBrush;
+        OutputsButtonBg = active ? NeutralBtnBrush : DangerRedBrush;
+        OutputsButtonBorder = active ? NeutralBorderBrush : DangerRedBrush;
+
         KillSwitchEngaged = ks;
-        KillSwitchStatus = ks ? "ENGAGED (All Released)" : "Disengaged";
+        KillSwitchStatus = active ? "Active" : "PAUSED (All Released)";
         KillSwitchButtonText = ks ? "KILL SWITCH ACTIVE" : "Kill Switch";
         KillSwitchButtonBg = ks ? DangerRedBrush : NeutralBtnBrush;
         KillSwitchButtonBorder = ks ? DangerRedBrush : NeutralBorderBrush;
@@ -410,7 +473,35 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             LogText = string.Join(Environment.NewLine, lines);
         }
 
-        _overlayManager.Refresh(frame.Status, _app.DispatcherService.KillSwitchEngaged);
+        if (_app.DiagnosticsHub.TryGet<TcuDiagnostics>(TcuModule.ModuleId, out var tcuDiag) && tcuDiag is not null)
+        {
+            TcuLiveBadgeText = $"{TcuViewModel.FormatGearBadge(tcuDiag)} · {TcuViewModel.FormatOverlaySubText(tcuDiag)}";
+            TcuLiveDetailText = string.Create(CultureInfo.InvariantCulture, $"{tcuDiag.State} · {tcuDiag.ShiftCount} shifts");
+        }
+
+        if (_app.DiagnosticsHub.TryGet<BlinkerDiagnostics>(BlinkerModule.ModuleId, out var blkDiag) && blkDiag is not null)
+        {
+            BlinkerLiveBadgeText = blkDiag.State == BlinkerState.Hazard
+                ? "HAZARD"
+                : blkDiag.Direction == BlinkerDirection.None
+                    ? "OFF"
+                    : $"{blkDiag.Direction.ToString().ToUpperInvariant()} · {blkDiag.State.ToString().ToUpperInvariant()}";
+            BlinkerLiveDetailText = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{blkDiag.TrackingSource} · Arm {blkDiag.ArmThresholdDeg:F0}° / Ret {blkDiag.ReturnThresholdDeg:F0}°");
+        }
+
+        if (_app.DiagnosticsHub.TryGet<FfbDiagnostics>(FfbModule.ModuleId, out var ffbDiag) && ffbDiag is not null)
+        {
+            FfbLiveBadgeText = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Peak {ffbDiag.PeakHold * 100f:F0}% · Clip {ffbDiag.ClipFrac5s * 100f:F1}%");
+            FfbLiveDetailText = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Gain {ffbDiag.CurrentGainPct:F0}% · Nudger {ffbDiag.NudgerState}");
+        }
+
+        _overlayManager.Refresh(frame.Status, !active);
         if (EditOverlayLayoutMode != _overlayManager.IsEditLayoutMode)
         {
             EditOverlayLayoutMode = _overlayManager.IsEditLayoutMode;
@@ -452,7 +543,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         var summary = _app.Bindings.Inputs.TryGetValue(def.Id, out var list) && list.Count > 0
             ? string.Join(", ", list.Select(FormatInputBinding))
-            : "(Unbound)";
+            : "Unbound";
         return new BindingRowViewModel(group, def, summary, StartLearningInput, ClearInputBinding);
     }
 
@@ -547,7 +638,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             var id = _learningRow.InputId;
             _learningRow.BindingSummary = _app.Bindings.Inputs.TryGetValue(id, out var list) && list.Count > 0
                 ? string.Join(", ", list.Select(FormatInputBinding))
-                : "(Unbound)";
+                : "Unbound";
             _learningRow = null;
         }
 
@@ -572,14 +663,14 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         var updatedInputs = new Dictionary<string, List<InputBinding>>(_app.Bindings.Inputs, StringComparer.Ordinal);
         updatedInputs.Remove(row.InputId);
         _app.SaveBindings(_app.Bindings with { Inputs = updatedInputs });
-        row.BindingSummary = "(Unbound)";
+        row.BindingSummary = "Unbound";
     }
 
     private void ApplyActionBinding(ActionBindingRowViewModel row)
     {
         if (!TryParseOutputBinding(row.OutputKind, row.OutputArg, out var binding))
         {
-            NotificationBanner = $"Invalid output binding '{row.OutputKind} {row.OutputArg}'. Use e.g. Key '0x1E' or VJoyButton '1:1'.";
+            NotificationBanner = $"Invalid output '{row.OutputKind} {row.OutputArg}'. Use e.g. vJoy '1:1'.";
             return;
         }
 
@@ -594,7 +685,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _app.SaveBindings(_app.Bindings with { Actions = updatedActions });
-        NotificationBanner = $"Updated output binding for '{row.ActionId}'.";
+        row.IsEditingVJoy = false;
+        NotificationBanner = $"Updated '{row.DisplayName}'.";
     }
 
     private void ClearActionBinding(ActionBindingRowViewModel row)
@@ -669,6 +761,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             "Blinker" => string.Equals(group, "blinker", StringComparison.OrdinalIgnoreCase),
             "FFB" => string.Equals(group, "ffb", StringComparison.OrdinalIgnoreCase),
             _ => !isHShifter &&
+                 !string.Equals(id, "core.master_toggle", StringComparison.Ordinal) &&
                  !string.Equals(id, "blinker.resync", StringComparison.Ordinal) &&
                  !string.Equals(id, "blinker.steer_axis", StringComparison.Ordinal)
         };

@@ -7,10 +7,10 @@
             <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,10" Margin="0,0,0,12">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="Save for Current Car" Command="{Binding SaveForCurrentCarCommand}" Margin="0,0,8,0"
+                        <Button Content="Save for Car" Command="{Binding SaveForCurrentCarCommand}" Margin="0,0,8,0"
                                 ToolTip="Saves these TCU settings specifically for the car you are currently driving." />
-                        <Button Content="Save Global" Command="{Binding SaveGlobalCommand}"
-                                ToolTip="Changes auto-save globally; click to force save immediately." />
+                        <Button Content="Reset Defaults" Command="{Binding ResetDefaultsCommand}"
+                                ToolTip="Restores TCU settings to defaults (preserves learned gear ratios and bindings)." />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="{Binding GearBadgeText}"
@@ -49,36 +49,36 @@
             <!-- ESSENTIALS: Driving Profile & Shift Feel -->
             <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,12" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="ESSENTIALS · VEHICLE POLICY &amp; SHIFT FEEL" FontSize="10.5" FontWeight="Bold" Foreground="#737D8F" Margin="0,0,0,10" />
+                    <TextBlock Text="VEHICLE POLICY &amp; SHIFT FEEL" FontSize="10.5" FontWeight="Bold" Foreground="#737D8F" Margin="0,0,0,10" />
 
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="210" />
-                            <ColumnDefinition Width="320" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="34" />
                             <RowDefinition Height="34" />
-                            <RowDefinition Height="48" />
+                            <RowDefinition Height="Auto" MinHeight="48" />
                         </Grid.RowDefinitions>
 
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Car Activation Policy" VerticalAlignment="Center" Foreground="#A3ACB9"
                                    ToolTip="AutoDetect enables TCU on road/supercars (Golf GTI, M5, AMG GT 63, 911 GT3 RS, Daytona SP3) and auto-disables on dedicated GT/Cup/Formula race cars &amp; 1-speed EVs." />
-                        <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding CarPolicies}" SelectedItem="{Binding CarPolicy}" Margin="0,3"
-                                  ToolTip="AutoDetect (recommended), AlwaysEnable, or AlwaysDisable. Click 'Save for Current Car' above to lock a per-car override." />
+                        <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding CarPolicies}" SelectedItem="{Binding CarPolicy}" Margin="0,3" MaxWidth="420" HorizontalAlignment="Left" Width="320"
+                                  ToolTip="AutoDetect (recommended), AlwaysEnable, or AlwaysDisable. Click 'Save for Car' above to lock a per-car override." />
 
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Driving Mode Preset" VerticalAlignment="Center" Foreground="#A3ACB9"
                                    ToolTip="Comfort (early smooth shifts, Cyan), Sport (balanced performance, Amber), or Track (holds high RPM near redline, Red)." />
-                        <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}" Margin="0,3"
+                        <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}" Margin="0,3" MaxWidth="420" HorizontalAlignment="Left" Width="320"
                                   ToolTip="Active shift-map preset: Comfort, Sport, or Track." />
 
                         <TextBlock Grid.Row="2" Grid.Column="0" Text="Aggressiveness Offset" VerticalAlignment="Top" Margin="0,8,0,0" Foreground="#A3ACB9"
-                                   ToolTip="Quickly shifts upshift/downshift RPM points calmer (-15%) or more aggressive (+15%) for the selected mode while automatically preserving anti-hunting hysteresis and over-rev protection." />
-                        <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,4,0,0">
+                                   ToolTip="Shifts upshift/downshift RPM points calmer (-15%) or more aggressive (+15%) for the selected mode while preserving anti-hunting hysteresis and over-rev protection." />
+                        <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,4,0,0" MaxWidth="460" HorizontalAlignment="Left" Width="420">
                             <Slider Minimum="-15" Maximum="15" TickFrequency="1" IsSnapToTickEnabled="True"
                                     Value="{Binding AggressivenessPercent}"
                                     ToolTip="Drag left for earlier/calmer shifts (-15%) or right for later/sportier shifts (+15%)." />
-                            <TextBlock Text="{Binding AggressivenessPreviewText}" FontFamily="Cascadia Mono, Consolas" Foreground="#8B94A6" FontSize="11" Margin="0,2,0,0" />
+                            <TextBlock Text="{Binding AggressivenessPreviewText}" FontFamily="Cascadia Mono, Consolas" Foreground="#8B94A6" FontSize="11" Margin="0,2,0,0" TextWrapping="NoWrap" />
                         </StackPanel>
                     </Grid>
 
@@ -90,30 +90,30 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <CheckBox Content="Sync with AC EVO in-game Drive Mode"
+                            <CheckBox Content="Sync with in-game Drive Mode"
                                       IsChecked="{Binding SyncWithGameDriveMode}" Margin="0,5"
                                       ToolTip="Automatically switches TCU between Comfort, Sport, and Track when you change the car's driving mode inside AC EVO (e.g. RS1/RS2, Sport, Corsa)." />
-                            <CheckBox Content="ZF8 Adaptive Mode (auto-boost when pushing)"
+                            <CheckBox Content="ZF8 Adaptive Mode"
                                       IsChecked="{Binding AdaptiveModeEnabled}" Margin="0,5"
                                       ToolTip="Temporarily promotes Comfort → Sport → Track under hard acceleration, cornering, or braking, and relaxes smoothly when cruising." />
-                            <CheckBox Content="Sustained highway cruising overdrive bias"
+                            <CheckBox Content="Highway cruising overdrive bias"
                                       IsChecked="{Binding CruiseDetectionEnabled}" Margin="0,5"
                                       ToolTip="After 4 s of steady, flat, light-throttle cruising above 55 km/h, gently short-shifts into taller overdrive gears (Comfort/Sport, never uphill or Track)." />
-                            <CheckBox Content="Road grade compensation (uphill &amp; downhill)"
+                            <CheckBox Content="Road grade compensation"
                                       IsChecked="{Binding GradeCompensationEnabled}" Margin="0,5"
                                       ToolTip="Uses AC EVO chassis pitch (compensated for squat/dive) to hold gears slightly longer uphill and downshift for engine braking on steep descents." />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <CheckBox Content="Temp paddle override: redline upshift guard"
+                            <CheckBox Content="Temp manual redline upshift guard"
                                       IsChecked="{Binding ManualTempLimiterProtection}" Margin="0,5"
                                       ToolTip="Protects the engine during temporary paddle override (ManualTemp) at 97.5% / native rev limiter without resetting your override timer. Disabled in Drift Mode &amp; Locked Manual." />
-                            <CheckBox Content="Temp paddle override: anti-lug &amp; anti-stall"
+                            <CheckBox Content="Temp manual anti-lug &amp; anti-stall"
                                       IsChecked="{Binding ManualTempAntiLugEnabled}" Margin="0,5"
                                       ToolTip="Downshifts smoothly at any speed during temporary paddle override if RPM drops into the engine-scaled lugging zone or when coming to a stop." />
                             <CheckBox Content="Suspend auto-shifting in pit lane"
                                       IsChecked="{Binding SuspendInPit}" Margin="0,5"
                                       ToolTip="Pauses automatic shifting while inside the pit lane." />
-                            <CheckBox Content="Drift Mode (hold gear on slide, no limiter guard)"
+                            <CheckBox Content="Drift Mode"
                                       IsChecked="{Binding DriftMode}" Margin="0,5"
                                       ToolTip="Holds your current gear during high-LatG slides and disables redline limiter auto-upshifts." />
                         </StackPanel>
@@ -219,7 +219,7 @@
                 </StackPanel>
             </Expander>
 
-            <TextBlock Text="{Binding StatusMessage}" Foreground="#38BDF8" FontSize="12" Margin="2,2,0,0" />
+            <TextBlock Text="{Binding StatusMessage}" Foreground="#3BD671" FontSize="12" Margin="2,2,0,0" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

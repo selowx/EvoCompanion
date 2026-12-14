@@ -8,3 +8,5 @@ TestResults/
 publish/
 artifacts/
 lib/vjoy/*.dll
+
+*_wpftmp.csproj

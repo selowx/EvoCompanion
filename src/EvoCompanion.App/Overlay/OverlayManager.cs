@@ -127,6 +127,37 @@ public sealed class OverlayManager : IDisposable
         SyncWindows(_app.TelemetryHub.Latest.Status);
     }
 
+    public void ResetAllLayouts()
+    {
+        _editLayout = false;
+        _snapToGrid = true;
+
+        var resetMap = new Dictionary<string, OverlayWidgetLayout>(StringComparer.Ordinal);
+        var index = 0;
+        foreach (var (id, def) in _definitions)
+        {
+            var wasEnabled = _app.AppSettings.OverlayLayout.TryGetValue(id, out var existing) && existing.Enabled;
+            resetMap[id] = new OverlayWidgetLayout
+            {
+                Enabled = wasEnabled,
+                Left = 40,
+                Top = 40 + index * 100,
+                Width = def.DefaultSize.Width,
+                Height = def.DefaultSize.Height,
+                Opacity = 0.90,
+                Scale = 1.0
+            };
+            index++;
+        }
+
+        _app.UpdateAppSettings(_app.AppSettings with
+        {
+            HideOverlaysWhenGameNotRunning = true,
+            OverlayLayout = resetMap
+        });
+        SyncWindows(_app.TelemetryHub.Latest.Status);
+    }
+
     public void Refresh(GameStatus currentStatus, bool killSwitchEngaged = false)
     {
         if (_disposed)

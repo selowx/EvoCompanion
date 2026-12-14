@@ -96,17 +96,20 @@ public sealed partial class FfbViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void SaveGlobal() => Save(SettingsScope.Global, isAuto: false);
-
-    [RelayCommand]
     private void SaveForCurrentCar() => Save(SettingsScope.CurrentCar, isAuto: false);
 
     [RelayCommand]
     private void ResetDefaults()
     {
-        ApplyToProperties(new FfbSettings());
-        Save(SettingsScope.Global, isAuto: false);
-        StatusMessage = "Defaults restored and applied.";
+        var defaults = new FfbSettings();
+        _ctx.SaveSettings(FfbModule.ModuleId, defaults, SettingsScope.Global);
+        if (_ctx.CurrentSession is not null)
+        {
+            _ctx.SaveSettings(FfbModule.ModuleId, defaults, SettingsScope.CurrentCar);
+        }
+
+        ApplyToProperties(defaults);
+        StatusMessage = "Defaults restored.";
     }
 
     [RelayCommand]
@@ -210,10 +213,10 @@ public sealed partial class FfbViewModel : ObservableObject
         _ctx.SaveSettings(FfbModule.ModuleId, updated, scope);
         ApplyToProperties(updated);
         StatusMessage = isAuto
-            ? "Applied automatically (Global)."
+            ? "Saved."
             : scope == SettingsScope.Global
-                ? "Saved global FFB settings."
-                : "Saved per-car FFB settings.";
+                ? "Saved."
+                : "Saved for car.";
     }
 
     private void OnRefreshTick(object? sender, EventArgs e)

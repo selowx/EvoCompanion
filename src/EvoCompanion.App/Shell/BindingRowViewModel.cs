@@ -24,6 +24,7 @@ public sealed partial class BindingRowViewModel : ObservableObject
     }
 
     public string ModuleGroup { get; }
+    public string ModuleTag => ModuleGroup.ToUpperInvariant();
     public LogicalInputDef Definition { get; }
     public string InputId => Definition.Id;
     public string DisplayName => Definition.DisplayName;
@@ -34,6 +35,14 @@ public sealed partial class BindingRowViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isLearning;
+
+    public bool IsBound => !IsLearning &&
+        !string.IsNullOrWhiteSpace(BindingSummary) &&
+        !string.Equals(BindingSummary, "Unbound", StringComparison.OrdinalIgnoreCase) &&
+        !string.Equals(BindingSummary, "(Unbound)", StringComparison.OrdinalIgnoreCase);
+
+    partial void OnBindingSummaryChanged(string value) => OnPropertyChanged(nameof(IsBound));
+    partial void OnIsLearningChanged(bool value) => OnPropertyChanged(nameof(IsBound));
 
     [RelayCommand]
     private void Learn() => _learnAction(this);
