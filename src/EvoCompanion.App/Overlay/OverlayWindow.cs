@@ -8,24 +8,32 @@ namespace EvoCompanion.App.Overlay;
 
 public sealed class OverlayWindow : Window
 {
-    private static readonly SolidColorBrush EditBorderBrush = new(Color.FromRgb(0xFF, 0xB8, 0x6C));
-    private static readonly SolidColorBrush KillBorderBrush = new(Color.FromRgb(0xFF, 0x55, 0x55));
-    private static readonly SolidColorBrush KillBadgeBgBrush = new(Color.FromArgb(0xEE, 0xC6, 0x28, 0x28));
+    private static readonly SolidColorBrush EditBorderBrush = new(Color.FromRgb(0xF5, 0xA6, 0x23));
+    private static readonly SolidColorBrush EditTagBgBrush = new(Color.FromArgb(0xEE, 0x16, 0x1A, 0x23));
+    private static readonly SolidColorBrush KillBorderBrush = new(Color.FromRgb(0xE1, 0x06, 0x00));
+    private static readonly SolidColorBrush KillBadgeBgBrush = new(Color.FromArgb(0xF2, 0xE1, 0x06, 0x00));
 
+    private readonly FrameworkElement _widgetContent;
     private readonly Border _frameBorder;
+    private readonly Border _editTag;
     private readonly Border _killBadge;
     private readonly ScaleTransform _scaleTransform;
+    private double _baseWidth;
+    private double _baseHeight;
+    private double _scale = 1.0;
     private bool _editLayout;
     private bool _killSwitchEngaged;
     private bool _snapToGrid = true;
     private double _gridSize = OverlayGridWindow.MinorGridStep;
     private bool _suppressBoundsEvent;
 
-    public OverlayWindow(string widgetId, FrameworkElement content, OverlayWidgetLayout layout)
+    public OverlayWindow(string widgetId, string displayName, FrameworkElement content, OverlayWidgetLayout layout)
     {
         WidgetId = widgetId ?? throw new ArgumentNullException(nameof(widgetId));
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(layout);
+
+        _widgetContent = content;
 
         AllowsTransparency = true;
         WindowStyle = WindowStyle.None;
@@ -37,36 +45,59 @@ public sealed class OverlayWindow : Window
         SizeToContent = SizeToContent.Manual;
 
         _scaleTransform = new ScaleTransform(layout.Scale, layout.Scale);
-        content.LayoutTransform = _scaleTransform;
+        _widgetContent.LayoutTransform = _scaleTransform;
 
-        _killBadge = new Border
+        _editTag = new Border
         {
-            Background = KillBadgeBgBrush,
-            CornerRadius = new CornerRadius(3),
-            Padding = new Thickness(5, 1, 5, 1),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Top,
+            Height = OverlayLayout.EditTagHeight,
+            Background = EditTagBgBrush,
+            Padding = new Thickness(5, 0, 5, 0),
             Visibility = Visibility.Collapsed,
             IsHitTestVisible = false,
             Child = new TextBlock
             {
-                Text = "KILL SWITCH",
-                FontSize = 9,
-                FontWeight = FontWeights.Bold,
-                Foreground = Brushes.White
+                Text = string.IsNullOrWhiteSpace(displayName) ? widgetId : displayName,
+                FontSize = 9.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = EditBorderBrush,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
             }
         };
 
-        var hostGrid = new Grid();
-        hostGrid.Children.Add(content);
-        hostGrid.Children.Add(_killBadge);
+        _killBadge = new Border
+        {
+            Height = OverlayLayout.PausedBannerHeight,
+            Background = KillBadgeBgBrush,
+            Padding = new Thickness(6, 0, 6, 0),
+            Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false,
+            Child = new TextBlock
+            {
+                Text = "OUTPUTS PAUSED",
+                FontSize = 9.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = Brushes.White,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center
+            }
+        };
+
+        var dock = new DockPanel { LastChildFill = true };
+        DockPanel.SetDock(_editTag, Dock.Top);
+        DockPanel.SetDock(_killBadge, Dock.Top);
+        dock.Children.Add(_editTag);
+        dock.Children.Add(_killBadge);
+        dock.Children.Add(_widgetContent);
 
         _frameBorder = new Border
         {
-            Child = hostGrid,
+            Child = dock,
             BorderThickness = new Thickness(0),
             BorderBrush = Brushes.Transparent,
-            Background = Brushes.Transparent
+            Background = Brushes.Transparent,
+            CornerRadius = new CornerRadius(3)
         };
 
         Content = _frameBorder;
@@ -88,13 +119,20 @@ public sealed class OverlayWindow : Window
         _suppressBoundsEvent = true;
         try
         {
+            _baseWidth = layout.Width;
+            _baseHeight = layout.Height;
+            _scale = layout.Scale;
+
+            _widgetContent.Width = _baseWidth;
+            _widgetContent.Height = _baseHeight;
+            _scaleTransform.ScaleX = _scale;
+            _scaleTransform.ScaleY = _scale;
+
             Left = layout.Left;
             Top = layout.Top;
-            Width = layout.Width;
-            Height = layout.Height;
             Opacity = layout.Opacity;
-            _scaleTransform.ScaleX = layout.Scale;
-            _scaleTransform.ScaleY = layout.Scale;
+
+            UpdateWindowDimensions();
         }
         finally
         {
@@ -106,7 +144,9 @@ public sealed class OverlayWindow : Window
     {
         _editLayout = editLayout;
         _snapToGrid = snapToGrid;
+        _editTag.Visibility = editLayout ? Visibility.Visible : Visibility.Collapsed;
         UpdateBorderVisual();
+        UpdateWindowDimensions();
         Cursor = editLayout ? Cursors.SizeAll : Cursors.Arrow;
         ClickThroughHelper.Apply(this, editLayout);
     }
@@ -121,13 +161,29 @@ public sealed class OverlayWindow : Window
         _killSwitchEngaged = engaged;
         _killBadge.Visibility = engaged ? Visibility.Visible : Visibility.Collapsed;
         UpdateBorderVisual();
+        UpdateWindowDimensions();
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        ClickThroughHelper.Apply(this, _editLayout);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        if (_widgetContent.DataContext is IDisposable disposable)
+        {
+            disposable.Dispose();
+        }
     }
 
     private void UpdateBorderVisual()
     {
         if (_editLayout)
         {
-            _frameBorder.BorderThickness = new Thickness(2);
+            _frameBorder.BorderThickness = new Thickness(1.5);
             _frameBorder.BorderBrush = EditBorderBrush;
         }
         else if (_killSwitchEngaged)
@@ -142,10 +198,27 @@ public sealed class OverlayWindow : Window
         }
     }
 
-    protected override void OnSourceInitialized(EventArgs e)
+    private void UpdateWindowDimensions()
     {
-        base.OnSourceInitialized(e);
-        ClickThroughHelper.Apply(this, _editLayout);
+        var border = (_editLayout || _killSwitchEngaged) ? 1.5 : 0.0;
+        var (w, h) = OverlayLayout.ComputeScaledWindowSize(
+            _baseWidth,
+            _baseHeight,
+            _scale,
+            showPausedBanner: _killSwitchEngaged,
+            showEditTag: _editLayout,
+            borderThickness: border);
+
+        _suppressBoundsEvent = true;
+        try
+        {
+            Width = w;
+            Height = h;
+        }
+        finally
+        {
+            _suppressBoundsEvent = false;
+        }
     }
 
     private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -179,7 +252,7 @@ public sealed class OverlayWindow : Window
                         _suppressBoundsEvent = false;
                     }
 
-                    BoundsChanged?.Invoke(WidgetId, Left, Top, Width, Height);
+                    BoundsChanged?.Invoke(WidgetId, Left, Top, _baseWidth, _baseHeight);
                 }
             }
             catch (InvalidOperationException)
@@ -191,11 +264,43 @@ public sealed class OverlayWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (_editLayout && e.Key == Key.Escape)
+        if (!_editLayout)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
         {
             e.Handled = true;
             EscapePressed?.Invoke();
+            return;
         }
+
+        var step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 10.0 : 1.0;
+        var dx = 0.0;
+        var dy = 0.0;
+        switch (e.Key)
+        {
+            case Key.Left: dx = -step; break;
+            case Key.Right: dx = step; break;
+            case Key.Up: dy = -step; break;
+            case Key.Down: dy = step; break;
+            default: return;
+        }
+
+        e.Handled = true;
+        _suppressBoundsEvent = true;
+        try
+        {
+            Left = Math.Round(Left + dx);
+            Top = Math.Round(Top + dy);
+        }
+        finally
+        {
+            _suppressBoundsEvent = false;
+        }
+
+        BoundsChanged?.Invoke(WidgetId, Left, Top, _baseWidth, _baseHeight);
     }
 
     private void OnBoundsChanged(object? sender, EventArgs e)
@@ -205,6 +310,6 @@ public sealed class OverlayWindow : Window
             return;
         }
 
-        BoundsChanged?.Invoke(WidgetId, Left, Top, Width, Height);
+        BoundsChanged?.Invoke(WidgetId, Left, Top, _baseWidth, _baseHeight);
     }
 }

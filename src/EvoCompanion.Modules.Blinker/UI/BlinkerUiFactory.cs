@@ -25,6 +25,6 @@ public sealed class BlinkerUiFactory : IModuleUiFactory
             "blinker.indicator",
             "Turn Indicator Status",
             ctx => new IndicatorWidget { DataContext = new BlinkerViewModel(ctx) },
-            new Size(130, 56))
+            new Size(140, 60))
     ];
 }

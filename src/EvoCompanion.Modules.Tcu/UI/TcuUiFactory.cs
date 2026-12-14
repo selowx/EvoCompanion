@@ -27,6 +27,6 @@ public sealed class TcuUiFactory : IModuleUiFactory
             "tcu.gear",
             "TCU Gear & Mode",
             ctx => new GearWidget { DataContext = new TcuViewModel(ctx) },
-            new Size(110, 82))
+            new Size(116, 86))
     ];
 }

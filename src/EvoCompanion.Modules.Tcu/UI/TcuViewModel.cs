@@ -9,15 +9,16 @@ using EvoCompanion.UI.Abstractions;
 
 namespace EvoCompanion.Modules.Tcu.UI;
 
-public sealed partial class TcuViewModel : ObservableObject
+public sealed partial class TcuViewModel : ObservableObject, IDisposable
 {
     private static readonly SolidColorBrush ComfortBrush = new(Color.FromRgb(0x38, 0xBD, 0xF8));
-    private static readonly SolidColorBrush SportBrush = new(Color.FromRgb(0xFF, 0x9F, 0x1C));
-    private static readonly SolidColorBrush TrackBrush = new(Color.FromRgb(0xFF, 0x3B, 0x30));
+    private static readonly SolidColorBrush SportBrush = new(Color.FromRgb(0xF5, 0xA6, 0x23));
+    private static readonly SolidColorBrush TrackBrush = new(Color.FromRgb(0xE1, 0x06, 0x00));
     private static readonly SolidColorBrush ManualBrush = new(Color.FromRgb(0xFA, 0xCC, 0x15));
-    private static readonly SolidColorBrush NeutralBrush = new(Color.FromRgb(0xE8, 0xEC, 0xF2));
+    private static readonly SolidColorBrush NeutralBrush = new(Color.FromRgb(0xEC, 0xEF, 0xF4));
     private static readonly SolidColorBrush ReverseBrush = new(Color.FromRgb(0xFF, 0x4D, 0x4D));
-    private static readonly SolidColorBrush MutedBrush = new(Color.FromRgb(0x9A, 0xA4, 0xB2));
+    private static readonly SolidColorBrush RedlineBrush = new(Color.FromRgb(0xE1, 0x06, 0x00));
+    private static readonly SolidColorBrush MutedBrush = new(Color.FromRgb(0x73, 0x7D, 0x8F));
 
     private static readonly HashSet<string> AutoSaveProperties = new(StringComparer.Ordinal)
     {
@@ -110,6 +111,10 @@ public sealed partial class TcuViewModel : ObservableObject
     [ObservableProperty] private string _modeSelectorText = "Comfort / D";
     [ObservableProperty] private string _gearBadgeText = "--";
     [ObservableProperty] private Brush _gearBadgeBrush = ComfortBrush;
+    [ObservableProperty] private double _rpmBarPercent;
+    [ObservableProperty] private Brush _rpmBarBrush = ComfortBrush;
+    [ObservableProperty] private double _manualCountdownPercent;
+    [ObservableProperty] private bool _isManualCountdownVisible;
     [ObservableProperty] private string _rpmLoadText = "r=0.00 | L=0.00 | U=0.00 D=0.00";
     [ObservableProperty] private string _holdsText = "None";
     [ObservableProperty] private string _lastDecisionText = "None";
@@ -153,6 +158,12 @@ public sealed partial class TcuViewModel : ObservableObject
 
         LoadFromSettings();
         StatusMessage = "Defaults restored.";
+    }
+
+    public void Dispose()
+    {
+        _timer.Stop();
+        _autoSaveTimer.Stop();
     }
 
     private void LoadFromSettings()
@@ -310,6 +321,13 @@ public sealed partial class TcuViewModel : ObservableObject
         ModeSelectorText = $"{diag.Mode} / {diag.Selector}";
         GearBadgeText = FormatGearBadge(diag);
         GearBadgeBrush = BrushForDiagnostics(diag);
+        RpmBarPercent = Math.Clamp(diag.RpmRatio * 100.0, 0.0, 100.0);
+        RpmBarBrush = diag.RpmRatio >= 0.92f ? RedlineBrush : GearBadgeBrush;
+        var hasCountdown = diag.State == TcuState.ManualTemp && diag.ManualRemainingSec > 0.05 && diag.ManualTimeoutSec > 0.1;
+        IsManualCountdownVisible = hasCountdown;
+        ManualCountdownPercent = hasCountdown
+            ? Math.Clamp((diag.ManualRemainingSec / diag.ManualTimeoutSec) * 100.0, 0.0, 100.0)
+            : 0.0;
         OverlaySubText = FormatOverlaySubText(diag);
         RpmLoadText = $"r={diag.RpmRatio:F2} (eff {diag.EffectiveRpmRatio:F2}) | L={diag.Load:F2} | U={diag.UpThreshold:F2} D={diag.DownThreshold:F2}";
         HoldsText = diag.IsCruising
@@ -402,7 +420,14 @@ public sealed partial class TcuViewModel : ObservableObject
 
         if (diag.State is TcuState.ManualTemp or TcuState.ManualLocked)
         {
-            return diag.State == TcuState.ManualLocked ? "MANUAL LOCK" : "MANUAL";
+            if (diag.State == TcuState.ManualLocked)
+            {
+                return "MANUAL LOCK";
+            }
+
+            return diag.ManualRemainingSec > 0.1
+                ? string.Create(CultureInfo.InvariantCulture, $"MANUAL · {Math.Ceiling(diag.ManualRemainingSec):F0}s")
+                : "MANUAL";
         }
 
         var modeLabel = diag.Mode switch

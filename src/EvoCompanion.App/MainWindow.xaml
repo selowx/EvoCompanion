@@ -815,8 +815,16 @@
                                                   ToolTip="Snaps overlay edges and centers to the 20 px grid and screen center crosshair." />
                                         <CheckBox Content="Hide when AC EVO is closed"
                                                   IsChecked="{Binding HideOverlaysWhenGameNotRunning}"
-                                                  Margin="0,4,0,4"
+                                                  Margin="0,4,24,4"
                                                   ToolTip="Automatically hides all overlay windows whenever Assetto Corsa EVO is not running." />
+                                        <CheckBox Content="Hide in menus &amp; pause (Live only)"
+                                                  IsChecked="{Binding OnlyShowOverlaysWhenLive}"
+                                                  Margin="0,4,24,4"
+                                                  ToolTip="Shows overlays only while actively driving on track (always visible during Edit Layout)." />
+                                        <CheckBox Content="Auto-hide Turn Blinker when OFF"
+                                                  IsChecked="{Binding AutoHideBlinkerOverlayWhenOff}"
+                                                  Margin="0,4,0,4"
+                                                  ToolTip="Hides the Turn Blinker overlay while indicators are off and shows it automatically when signaling." />
                                     </WrapPanel>
                                 </Border>
 

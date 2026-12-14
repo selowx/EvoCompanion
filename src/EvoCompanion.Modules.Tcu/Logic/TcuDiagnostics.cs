@@ -20,4 +20,6 @@ public sealed record TcuDiagnostics(
     double LastShiftTime,
     bool IsCruising = false,
     bool IsRaceCarAutoDetected = false,
-    string CurrentCarName = "");
+    string CurrentCarName = "",
+    double ManualRemainingSec = 0.0,
+    double ManualTimeoutSec = 8.0);

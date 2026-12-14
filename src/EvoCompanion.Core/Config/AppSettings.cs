@@ -20,6 +20,8 @@ public sealed record AppSettings
     public bool KillSwitchEnabled { get; init; } = true;
     public bool MasterEnableOnStart { get; init; } = true;
     public bool HideOverlaysWhenGameNotRunning { get; init; } = true;
+    public bool OnlyShowOverlaysWhenLive { get; init; } = true;
+    public bool AutoHideBlinkerOverlayWhenOff { get; init; } = false;
 
     public AppSettings Sanitize(ILogger? logger = null)
     {

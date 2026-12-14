@@ -26,6 +26,16 @@ public sealed class OverrideStateMachine
 
     public TcuState State => _state;
 
+    public double GetManualRemainingSeconds(double time)
+    {
+        if (_state != TcuState.ManualTemp || !double.IsFinite(_manualUntil))
+        {
+            return 0.0;
+        }
+
+        return Math.Max(0.0, _manualUntil - time);
+    }
+
     public bool Update(
         double time,
         in TelemetryFrame frame,

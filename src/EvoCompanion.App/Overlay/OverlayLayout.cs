@@ -5,6 +5,9 @@ namespace EvoCompanion.App.Overlay;
 
 public static class OverlayLayout
 {
+    public const double PausedBannerHeight = 18.0;
+    public const double EditTagHeight = 16.0;
+
     public static OverlayWidgetLayout Sanitize(OverlayWidgetLayout layout, double defaultWidth = 220, double defaultHeight = 80)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -26,11 +29,27 @@ public static class OverlayLayout
         };
     }
 
+    public static (double WindowWidth, double WindowHeight) ComputeScaledWindowSize(
+        double baseWidth,
+        double baseHeight,
+        double scale,
+        bool showPausedBanner = false,
+        bool showEditTag = false,
+        double borderThickness = 0.0)
+    {
+        var s = double.IsFinite(scale) ? Math.Clamp(scale, 0.5, 2.5) : 1.0;
+        var extraHeight = (showPausedBanner ? PausedBannerHeight : 0.0) + (showEditTag ? EditTagHeight : 0.0);
+        var pad = Math.Max(0.0, borderThickness) * 2.0;
+        return (Math.Round(baseWidth * s + pad), Math.Round(baseHeight * s + extraHeight + pad));
+    }
+
     public static bool ShouldBeVisible(
         bool widgetEnabled,
         bool hideWhenGameNotRunning,
         GameStatus gameStatus,
-        bool editLayout)
+        bool editLayout,
+        bool onlyShowWhenLive = false,
+        bool autoHidden = false)
     {
         if (!widgetEnabled)
         {
@@ -43,6 +62,16 @@ public static class OverlayLayout
         }
 
         if (hideWhenGameNotRunning && gameStatus == GameStatus.NotRunning)
+        {
+            return false;
+        }
+
+        if (onlyShowWhenLive && gameStatus != GameStatus.Live)
+        {
+            return false;
+        }
+
+        if (autoHidden)
         {
             return false;
         }

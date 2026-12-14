@@ -9,11 +9,13 @@ using EvoCompanion.UI.Abstractions;
 
 namespace EvoCompanion.Modules.Ffb.UI;
 
-public sealed partial class FfbViewModel : ObservableObject
+public sealed partial class FfbViewModel : ObservableObject, IDisposable
 {
-    private static readonly SolidColorBrush GreenBrush = new(Color.FromRgb(0x50, 0xFA, 0x7B));
-    private static readonly SolidColorBrush AmberBrush = new(Color.FromRgb(0xFF, 0xB8, 0x6C));
-    private static readonly SolidColorBrush RedBrush = new(Color.FromRgb(0xFF, 0x55, 0x55));
+    private static readonly SolidColorBrush GreenBrush = new(Color.FromRgb(0x3B, 0xD6, 0x71));
+    private static readonly SolidColorBrush AmberBrush = new(Color.FromRgb(0xF5, 0xA6, 0x23));
+    private static readonly SolidColorBrush RedBrush = new(Color.FromRgb(0xE1, 0x06, 0x00));
+    private static readonly SolidColorBrush NeutralClipBrush = new(Color.FromRgb(0xA3, 0xAC, 0xB9));
+    private static readonly SolidColorBrush AlertClipBrush = new(Color.FromRgb(0xFF, 0x4D, 0x4D));
 
     private static readonly HashSet<string> AutoSaveProperties = new(StringComparer.Ordinal)
     {
@@ -70,7 +72,11 @@ public sealed partial class FfbViewModel : ObservableObject
     // Diagnostics
     [ObservableProperty] private double _instantPercent;
     [ObservableProperty] private double _peakHoldPercent;
+    [ObservableProperty] private double _peakNeedleX;
     [ObservableProperty] private Brush _instantBarBrush = GreenBrush;
+    [ObservableProperty] private string _widgetLeftText = "FFB 0% · PK 0%";
+    [ObservableProperty] private string _widgetClipText = "CLIP 0.0%";
+    [ObservableProperty] private Brush _widgetClipBrush = NeutralClipBrush;
     [ObservableProperty] private string _meterSummaryText = "0%  |  Peak 0%  |  Clip 5s: 0.0%";
     [ObservableProperty] private string _clipStatsText = "5s: 0.00% | Session: 0.00% | Filtered: 0.00%";
     [ObservableProperty] private string _percentilesText = "P50: 0.00 | P95: 0.00 | P99: 0.00";
@@ -160,6 +166,12 @@ public sealed partial class FfbViewModel : ObservableObject
         }
 
         return level >= 0.80f ? AmberBrush : GreenBrush;
+    }
+
+    public void Dispose()
+    {
+        _timer.Stop();
+        _autoSaveTimer.Stop();
     }
 
     private void LoadFromSettings()
@@ -253,7 +265,16 @@ public sealed partial class FfbViewModel : ObservableObject
 
         InstantPercent = Math.Clamp(diag.Instant * 100.0, 0.0, 100.0);
         PeakHoldPercent = Math.Clamp(diag.PeakHold * 100.0, 0.0, 100.0);
+        PeakNeedleX = Math.Clamp(PeakHoldPercent - 0.6, 0.0, 98.8);
         InstantBarBrush = BrushForLevel(diag.Instant);
+
+        WidgetLeftText = string.Create(
+            CultureInfo.InvariantCulture,
+            $"FFB {diag.Instant * 100.0f:F0}% · PK {diag.PeakHold * 100.0f:F0}%");
+        WidgetClipText = string.Create(
+            CultureInfo.InvariantCulture,
+            $"CLIP {diag.ClipFrac5s * 100.0f:F1}%");
+        WidgetClipBrush = diag.ClipFrac5s >= 0.01f ? AlertClipBrush : NeutralClipBrush;
 
         MeterSummaryText = string.Create(
             CultureInfo.InvariantCulture,

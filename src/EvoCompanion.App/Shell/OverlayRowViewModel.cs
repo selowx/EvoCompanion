@@ -58,6 +58,12 @@ public sealed partial class OverlayRowViewModel : ObservableObject
     [RelayCommand]
     private void Apply() => _onApply(this, true);
 
+    public void SyncPositionFromDrag(double left, double top)
+    {
+        Left = Math.Round(left);
+        Top = Math.Round(top);
+    }
+
     public OverlayWidgetLayout ToLayout() => new()
     {
         Enabled = Enabled,

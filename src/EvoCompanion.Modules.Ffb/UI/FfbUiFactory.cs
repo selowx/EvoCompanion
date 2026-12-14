@@ -27,6 +27,6 @@ public sealed class FfbUiFactory : IModuleUiFactory
             "ffb.clipbar",
             "FFB Clipping Meter",
             ctx => new ClipBarWidget { DataContext = new FfbViewModel(ctx) },
-            new Size(220, 44))
+            new Size(240, 54))
     ];
 }

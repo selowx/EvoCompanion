@@ -10,13 +10,13 @@ using EvoCompanion.UI.Abstractions;
 
 namespace EvoCompanion.Modules.Blinker.UI;
 
-public sealed partial class BlinkerViewModel : ObservableObject
+public sealed partial class BlinkerViewModel : ObservableObject, IDisposable
 {
-    private static readonly SolidColorBrush ActiveGreenBrush = new(Color.FromRgb(0x50, 0xFA, 0x7B));
-    private static readonly SolidColorBrush HazardAmberBrush = new(Color.FromRgb(0xFF, 0xB8, 0x6C));
-    private static readonly SolidColorBrush InactiveBrush = new(Color.FromRgb(0x44, 0x47, 0x5A));
-    private static readonly SolidColorBrush ArmedBorderBrush = new(Color.FromRgb(0xFF, 0xB8, 0x6C));
-    private static readonly SolidColorBrush DefaultBorderBrush = new(Color.FromArgb(0x44, 0xFF, 0xFF, 0xFF));
+    private static readonly SolidColorBrush ActiveGreenBrush = new(Color.FromRgb(0x3B, 0xD6, 0x71));
+    private static readonly SolidColorBrush HazardAmberBrush = new(Color.FromRgb(0xF5, 0xA6, 0x23));
+    private static readonly SolidColorBrush InactiveBrush = new(Color.FromRgb(0x26, 0x2C, 0x38));
+    private static readonly SolidColorBrush ArmedBorderBrush = new(Color.FromRgb(0xF5, 0xA6, 0x23));
+    private static readonly SolidColorBrush DefaultBorderBrush = new(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
 
     private static readonly HashSet<string> AutoSaveProperties = new(StringComparer.Ordinal)
     {
@@ -85,6 +85,9 @@ public sealed partial class BlinkerViewModel : ObservableObject
     [ObservableProperty] private Brush _leftArrowBrush = InactiveBrush;
     [ObservableProperty] private Brush _rightArrowBrush = InactiveBrush;
     [ObservableProperty] private Brush _widgetBorderBrush = DefaultBorderBrush;
+    [ObservableProperty] private Brush _topAccentBrush = InactiveBrush;
+    [ObservableProperty] private double _armProgressPercent;
+    [ObservableProperty] private Brush _armProgressBrush = ActiveGreenBrush;
     [ObservableProperty] private string _widgetSubText = "OFF";
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
@@ -112,6 +115,12 @@ public sealed partial class BlinkerViewModel : ObservableObject
 
         ApplyToProperties(defaults);
         StatusMessage = "Defaults restored.";
+    }
+
+    public void Dispose()
+    {
+        _timer.Stop();
+        _autoSaveTimer.Stop();
     }
 
     private void LoadFromSettings()
@@ -243,28 +252,50 @@ public sealed partial class BlinkerViewModel : ObservableObject
             LeftArrowBrush = HazardAmberBrush;
             RightArrowBrush = HazardAmberBrush;
             WidgetBorderBrush = HazardAmberBrush;
+            TopAccentBrush = HazardAmberBrush;
+            ArmProgressPercent = 100.0;
+            ArmProgressBrush = HazardAmberBrush;
             WidgetSubText = "HAZARD";
         }
         else if (snap.TrackedState == IndicatorState.Left || snap.Direction == BlinkerDirection.Left)
         {
             LeftArrowBrush = ActiveGreenBrush;
             RightArrowBrush = InactiveBrush;
-            WidgetBorderBrush = snap.State == BlinkerState.Armed ? ArmedBorderBrush : DefaultBorderBrush;
-            WidgetSubText = snap.State == BlinkerState.Armed ? "ARMED" : snap.State.ToString().ToUpperInvariant();
+            var armed = snap.State == BlinkerState.Armed;
+            WidgetBorderBrush = armed ? ArmedBorderBrush : DefaultBorderBrush;
+            TopAccentBrush = armed ? HazardAmberBrush : ActiveGreenBrush;
+            ArmProgressPercent = armed
+                ? 100.0
+                : snap.ArmThresholdDeg > 1f
+                    ? Math.Clamp((snap.SignedProgressDeg / snap.ArmThresholdDeg) * 100.0, 0.0, 100.0)
+                    : 0.0;
+            ArmProgressBrush = armed ? HazardAmberBrush : ActiveGreenBrush;
+            WidgetSubText = armed ? "ARMED" : "LEFT";
         }
         else if (snap.TrackedState == IndicatorState.Right || snap.Direction == BlinkerDirection.Right)
         {
             LeftArrowBrush = InactiveBrush;
             RightArrowBrush = ActiveGreenBrush;
-            WidgetBorderBrush = snap.State == BlinkerState.Armed ? ArmedBorderBrush : DefaultBorderBrush;
-            WidgetSubText = snap.State == BlinkerState.Armed ? "ARMED" : snap.State.ToString().ToUpperInvariant();
+            var armed = snap.State == BlinkerState.Armed;
+            WidgetBorderBrush = armed ? ArmedBorderBrush : DefaultBorderBrush;
+            TopAccentBrush = armed ? HazardAmberBrush : ActiveGreenBrush;
+            ArmProgressPercent = armed
+                ? 100.0
+                : snap.ArmThresholdDeg > 1f
+                    ? Math.Clamp((snap.SignedProgressDeg / snap.ArmThresholdDeg) * 100.0, 0.0, 100.0)
+                    : 0.0;
+            ArmProgressBrush = armed ? HazardAmberBrush : ActiveGreenBrush;
+            WidgetSubText = armed ? "ARMED" : "RIGHT";
         }
         else
         {
             LeftArrowBrush = InactiveBrush;
             RightArrowBrush = InactiveBrush;
             WidgetBorderBrush = DefaultBorderBrush;
-            WidgetSubText = snap.State.ToString().ToUpperInvariant();
+            TopAccentBrush = InactiveBrush;
+            ArmProgressPercent = 0.0;
+            ArmProgressBrush = ActiveGreenBrush;
+            WidgetSubText = "OFF";
         }
     }
 }

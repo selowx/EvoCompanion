@@ -340,7 +340,7 @@ public sealed class TcuModule : IModule
             }
         }
 
-        PublishDiagnostics(_overrideSm.State, frame, signals, holdFlags, isCruising);
+        PublishDiagnostics(_overrideSm.State, frame, signals, holdFlags, isCruising, tick.Time);
     }
 
     public void Stop()
@@ -400,7 +400,8 @@ public sealed class TcuModule : IModule
         TelemetryFrame frame,
         ConditionedSignals signals,
         TcuHoldFlags holds,
-        bool isCruising)
+        bool isCruising,
+        double time = 0.0)
     {
         _ctx?.Diagnostics.Publish(new TcuDiagnostics(
             State: state,
@@ -422,6 +423,8 @@ public sealed class TcuModule : IModule
             LastShiftTime: _executor.LastShiftTime,
             IsCruising: isCruising,
             IsRaceCarAutoDetected: _isRaceCarDetected,
-            CurrentCarName: _currentCarDisplayName));
+            CurrentCarName: _currentCarDisplayName,
+            ManualRemainingSec: _overrideSm.GetManualRemainingSeconds(time),
+            ManualTimeoutSec: _settings.ManualTimeoutSeconds));
     }
 }

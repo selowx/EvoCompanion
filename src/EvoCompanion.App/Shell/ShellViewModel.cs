@@ -61,6 +61,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _selectedMockScenario = _app.AppSettings.MockScenario;
         _masterEnabled = _app.DispatcherService.MasterEnabled;
         _hideOverlaysWhenGameNotRunning = _app.AppSettings.HideOverlaysWhenGameNotRunning;
+        _onlyShowOverlaysWhenLive = _app.AppSettings.OnlyShowOverlaysWhenLive;
+        _autoHideBlinkerOverlayWhenOff = _app.AppSettings.AutoHideBlinkerOverlayWhenOff;
+
+        _overlayManager.WidgetPositionChanged += OnOverlayWidgetPositionChanged;
 
         TelemetrySources = [TelemetrySourceKind.AcEvo, TelemetrySourceKind.Mock];
         MockScenarios = ScenarioCatalog.Names;
@@ -148,6 +152,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _ffbLiveDetailText = "Gain 100%";
 
     [ObservableProperty] private bool _hideOverlaysWhenGameNotRunning = true;
+    [ObservableProperty] private bool _onlyShowOverlaysWhenLive = true;
+    [ObservableProperty] private bool _autoHideBlinkerOverlayWhenOff;
     [ObservableProperty] private bool _editOverlayLayoutMode;
     [ObservableProperty] private bool _snapOverlaysToGrid = true;
 
@@ -254,6 +260,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         EditOverlayLayoutMode = _overlayManager.IsEditLayoutMode;
         SnapOverlaysToGrid = _overlayManager.SnapToGrid;
         HideOverlaysWhenGameNotRunning = _app.AppSettings.HideOverlaysWhenGameNotRunning;
+        OnlyShowOverlaysWhenLive = _app.AppSettings.OnlyShowOverlaysWhenLive;
+        AutoHideBlinkerOverlayWhenOff = _app.AppSettings.AutoHideBlinkerOverlayWhenOff;
         BuildOverlayRows();
         NotificationBanner = "Overlay layouts reset to defaults.";
     }
@@ -319,6 +327,16 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _overlayManager.SetHideWhenGameNotRunning(value);
     }
 
+    partial void OnOnlyShowOverlaysWhenLiveChanged(bool value)
+    {
+        _overlayManager.SetOnlyShowWhenLive(value);
+    }
+
+    partial void OnAutoHideBlinkerOverlayWhenOffChanged(bool value)
+    {
+        _overlayManager.SetAutoHideBlinkerWhenOff(value);
+    }
+
     partial void OnSnapOverlaysToGridChanged(bool value)
     {
         _overlayManager.SnapToGrid = value;
@@ -368,10 +386,23 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _app.InputService.EscapePressed -= OnGlobalEscapePressed;
+        _overlayManager.WidgetPositionChanged -= OnOverlayWidgetPositionChanged;
         _refreshTimer.Stop();
         _learnTimeoutTimer.Stop();
         _app.InputService.CancelLearn();
         _overlayManager.Dispose();
+    }
+
+    private void OnOverlayWidgetPositionChanged(string widgetId, double left, double top)
+    {
+        foreach (var row in OverlayRows)
+        {
+            if (string.Equals(row.WidgetId, widgetId, StringComparison.Ordinal))
+            {
+                row.SyncPositionFromDrag(left, top);
+                break;
+            }
+        }
     }
 
     private void OnGlobalEscapePressed()
@@ -491,8 +522,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             TcuLiveDetailText = string.Create(CultureInfo.InvariantCulture, $"{tcuDiag.State} · {tcuDiag.ShiftCount} shifts");
         }
 
+        var blinkerIsOff = true;
         if (_app.DiagnosticsHub.TryGet<BlinkerDiagnostics>(BlinkerModule.ModuleId, out var blkDiag) && blkDiag is not null)
         {
+            blinkerIsOff = blkDiag.State == BlinkerState.Off &&
+                           blkDiag.TrackedState == IndicatorState.Off &&
+                           blkDiag.Direction == BlinkerDirection.None;
             BlinkerLiveBadgeText = blkDiag.State == BlinkerState.Hazard
                 ? "HAZARD"
                 : blkDiag.Direction == BlinkerDirection.None
@@ -518,7 +553,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             FirstRunWizard.RefreshReadiness();
         }
 
-        _overlayManager.Refresh(frame.Status, !active);
+        _overlayManager.Refresh(frame.Status, !active, blinkerIsOff);
         if (EditOverlayLayoutMode != _overlayManager.IsEditLayoutMode)
         {
             EditOverlayLayoutMode = _overlayManager.IsEditLayoutMode;

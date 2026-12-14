@@ -72,6 +72,28 @@ public sealed class OverlayLayoutTests
         Assert.True(OverlayLayout.ShouldBeVisible(true, true, GameStatus.NotRunning, editLayout: true));
         Assert.True(OverlayLayout.ShouldBeVisible(true, false, GameStatus.NotRunning, false));
         Assert.True(OverlayLayout.ShouldBeVisible(true, true, GameStatus.Live, false));
+
+        // OnlyShowWhenLive hides overlays in menus/pause, but never hides during Edit Layout
+        Assert.False(OverlayLayout.ShouldBeVisible(true, true, GameStatus.Menu, false, onlyShowWhenLive: true));
+        Assert.False(OverlayLayout.ShouldBeVisible(true, true, GameStatus.Paused, false, onlyShowWhenLive: true));
+        Assert.True(OverlayLayout.ShouldBeVisible(true, true, GameStatus.Live, false, onlyShowWhenLive: true));
+        Assert.True(OverlayLayout.ShouldBeVisible(true, true, GameStatus.Menu, editLayout: true, onlyShowWhenLive: true));
+
+        // Auto-hidden (e.g. Blinker when OFF) hides while driving, stays visible in Edit Layout
+        Assert.False(OverlayLayout.ShouldBeVisible(true, true, GameStatus.Live, false, onlyShowWhenLive: true, autoHidden: true));
+        Assert.True(OverlayLayout.ShouldBeVisible(true, true, GameStatus.Live, editLayout: true, onlyShowWhenLive: true, autoHidden: true));
+    }
+
+    [Fact]
+    public void ComputeScaledWindowSize_ScalesLogicalDimensionsAndAddsBannerHeadroom()
+    {
+        var (w1, h1) = OverlayLayout.ComputeScaledWindowSize(116, 86, 1.5);
+        Assert.Equal(174.0, w1);
+        Assert.Equal(129.0, h1);
+
+        var (w2, h2) = OverlayLayout.ComputeScaledWindowSize(116, 86, 1.0, showPausedBanner: true, showEditTag: true, borderThickness: 1.5);
+        Assert.Equal(119.0, w2);
+        Assert.Equal(86.0 + OverlayLayout.PausedBannerHeight + OverlayLayout.EditTagHeight + 3.0, h2);
     }
 
     [Fact]

@@ -7,15 +7,19 @@ namespace EvoCompanion.App.Overlay;
 
 public sealed class OverlayManager : IDisposable
 {
+    private const string BlinkerWidgetId = "blinker.indicator";
+
     private readonly Bootstrapper _app;
     private readonly Dictionary<string, OverlayWidgetDef> _definitions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OverlayWindow> _windows = new(StringComparer.Ordinal);
     private OverlayGridWindow? _gridWindow;
     private bool _editLayout;
     private bool _killSwitchEngaged;
+    private bool _blinkerIsOff;
     private bool _snapToGrid = true;
     private GameStatus? _lastSyncedStatus;
     private bool _lastSyncedKillSwitch;
+    private bool _lastSyncedBlinkerOff;
     private bool _lastSyncedEditLayout;
     private bool _lastSyncedSnapToGrid;
     private bool _disposed;
@@ -32,6 +36,8 @@ public sealed class OverlayManager : IDisposable
             }
         }
     }
+
+    public event Action<string, double, double>? WidgetPositionChanged;
 
     public IReadOnlyCollection<OverlayWidgetDef> Widgets => _definitions.Values;
     public bool IsEditLayoutMode => _editLayout;
@@ -72,7 +78,7 @@ public sealed class OverlayManager : IDisposable
         {
             Enabled = false,
             Left = 40,
-            Top = 40 + index * 100,
+            Top = 40 + index * 105,
             Width = def.DefaultSize.Width,
             Height = def.DefaultSize.Height,
             Opacity = 0.90,
@@ -127,6 +133,18 @@ public sealed class OverlayManager : IDisposable
         SyncWindows(_app.TelemetryHub.Latest.Status);
     }
 
+    public void SetOnlyShowWhenLive(bool onlyLive)
+    {
+        _app.UpdateAppSettings(_app.AppSettings with { OnlyShowOverlaysWhenLive = onlyLive });
+        SyncWindows(_app.TelemetryHub.Latest.Status);
+    }
+
+    public void SetAutoHideBlinkerWhenOff(bool autoHide)
+    {
+        _app.UpdateAppSettings(_app.AppSettings with { AutoHideBlinkerOverlayWhenOff = autoHide });
+        SyncWindows(_app.TelemetryHub.Latest.Status);
+    }
+
     public void ResetAllLayouts()
     {
         _editLayout = false;
@@ -141,7 +159,7 @@ public sealed class OverlayManager : IDisposable
             {
                 Enabled = wasEnabled,
                 Left = 40,
-                Top = 40 + index * 100,
+                Top = 40 + index * 105,
                 Width = def.DefaultSize.Width,
                 Height = def.DefaultSize.Height,
                 Opacity = 0.90,
@@ -153,12 +171,14 @@ public sealed class OverlayManager : IDisposable
         _app.UpdateAppSettings(_app.AppSettings with
         {
             HideOverlaysWhenGameNotRunning = true,
+            OnlyShowOverlaysWhenLive = true,
+            AutoHideBlinkerOverlayWhenOff = false,
             OverlayLayout = resetMap
         });
         SyncWindows(_app.TelemetryHub.Latest.Status);
     }
 
-    public void Refresh(GameStatus currentStatus, bool killSwitchEngaged = false)
+    public void Refresh(GameStatus currentStatus, bool killSwitchEngaged = false, bool blinkerIsOff = false)
     {
         if (_disposed)
         {
@@ -166,10 +186,12 @@ public sealed class OverlayManager : IDisposable
         }
 
         _killSwitchEngaged = killSwitchEngaged;
+        _blinkerIsOff = blinkerIsOff;
 
         // Avoid 30 Hz Win32 SetWindowLong/ApplyLayout churn when nothing changed.
         if (_lastSyncedStatus == currentStatus &&
             _lastSyncedKillSwitch == killSwitchEngaged &&
+            _lastSyncedBlinkerOff == blinkerIsOff &&
             _lastSyncedEditLayout == _editLayout &&
             _lastSyncedSnapToGrid == _snapToGrid)
         {
@@ -225,6 +247,7 @@ public sealed class OverlayManager : IDisposable
     {
         _lastSyncedStatus = status;
         _lastSyncedKillSwitch = _killSwitchEngaged;
+        _lastSyncedBlinkerOff = _blinkerIsOff;
         _lastSyncedEditLayout = _editLayout;
         _lastSyncedSnapToGrid = _snapToGrid;
         SyncGridWindow();
@@ -232,11 +255,17 @@ public sealed class OverlayManager : IDisposable
         foreach (var (id, def) in _definitions)
         {
             var layout = GetLayout(id);
+            var autoHidden = _app.AppSettings.AutoHideBlinkerOverlayWhenOff &&
+                             _blinkerIsOff &&
+                             string.Equals(id, BlinkerWidgetId, StringComparison.Ordinal);
+
             var shouldShow = OverlayLayout.ShouldBeVisible(
                 layout.Enabled,
                 _app.AppSettings.HideOverlaysWhenGameNotRunning,
                 status,
-                _editLayout);
+                _editLayout,
+                _app.AppSettings.OnlyShowOverlaysWhenLive,
+                autoHidden);
 
             if (!layout.Enabled)
             {
@@ -251,7 +280,7 @@ public sealed class OverlayManager : IDisposable
             if (!_windows.TryGetValue(id, out var window))
             {
                 var content = def.CreateContent(_app.UiContext);
-                window = new OverlayWindow(id, content, layout);
+                window = new OverlayWindow(id, def.DisplayName, content, layout);
                 window.BoundsChanged += OnOverlayBoundsChanged;
                 window.EscapePressed += ExitEditLayout;
                 _windows[id] = window;
@@ -292,5 +321,6 @@ public sealed class OverlayManager : IDisposable
             [widgetId] = updated
         };
         _app.UpdateAppSettings(_app.AppSettings with { OverlayLayout = map });
+        WidgetPositionChanged?.Invoke(widgetId, left, top);
     }
 }
