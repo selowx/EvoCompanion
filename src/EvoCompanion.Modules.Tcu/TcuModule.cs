@@ -35,6 +35,7 @@ public sealed class TcuModule : IModule
     private int? _lastGameModeIndex;
     private string _currentCarId = string.Empty;
     private string _currentCarDisplayName = string.Empty;
+    private int? _currentSessionMaxGear;
     private bool _isRaceCarDetected;
 
     public ModuleDescriptor Descriptor { get; } = new(
@@ -91,6 +92,7 @@ public sealed class TcuModule : IModule
         _lastGameAutoShifterWarnTime = double.NegativeInfinity;
         _currentCarId = session.CarId ?? string.Empty;
         _currentCarDisplayName = session.CarDisplayName ?? string.Empty;
+        _currentSessionMaxGear = session.MaxGear;
         _isRaceCarDetected = CarCategoryClassifier.IsRaceCar(_currentCarId, _currentCarDisplayName);
 
         ReloadSettings();
@@ -111,7 +113,7 @@ public sealed class TcuModule : IModule
         }
 
         var frame = tick.Frame;
-        if (!CarCategoryClassifier.ShouldEnableTcu(_settings.CarPolicy, _currentCarId, _currentCarDisplayName))
+        if (!CarCategoryClassifier.ShouldEnableTcu(_settings.CarPolicy, _currentCarId, _currentCarDisplayName, _currentSessionMaxGear))
         {
             _executor.Abort(_ctx.Actions);
             _planner.ResetDwells();
@@ -135,6 +137,7 @@ public sealed class TcuModule : IModule
             ? _conditioner.Update(in frame, tick.Time, tick.Dt)
             : default;
 
+        _executor.ProcessFeedback(tick.Feedback);
         _executor.Update(
             frame.Gear,
             tick.Time,
@@ -355,7 +358,7 @@ public sealed class TcuModule : IModule
             return;
         }
 
-        _settings = _ctx.Settings.Get<TcuSettings>(ModuleId);
+        _settings = _ctx.Settings.Get<TcuSettings>(ModuleId).Clamp();
         _activeMode = _settings.Mode;
         _effectiveMode = _activeMode;
         _adaptive.Reset();

@@ -183,7 +183,17 @@ public sealed class Bootstrapper : IDisposable
                 }
             },
             (pt, pressed) => dispatcherService.Dispatcher.EnqueuePassthrough(pt, pressed),
-            loggerFactory);
+            loggerFactory,
+            clock);
+
+        // Subscribe BEFORE constructing ModuleHost so the new car profile is loaded and layeredSettings
+        // is invalidated before ModuleHost queues OnSessionChanged for modules (eliminates car-switch race).
+        telemetryHub.SessionChanged += session =>
+        {
+            profileManager.LoadOrCreate(session.CarId);
+            layeredSettings.Invalidate();
+            moduleHostRef?.NotifySettingsChanged();
+        };
 
         var moduleHost = new ModuleHost(
             clock,
@@ -203,13 +213,6 @@ public sealed class Bootstrapper : IDisposable
         }
 
         dispatcherService.Dispatcher.FeedbackProduced += moduleHost.EnqueueFeedback;
-
-        telemetryHub.SessionChanged += session =>
-        {
-            profileManager.LoadOrCreate(session.CarId);
-            layeredSettings.Invalidate();
-            moduleHost.NotifySettingsChanged();
-        };
 
         var moduleThreadService = new ModuleThreadService(moduleHost, clock, appSettings.TickHz);
         var shutdownGuard = new ShutdownGuard(

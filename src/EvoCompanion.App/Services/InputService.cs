@@ -1,6 +1,7 @@
 using EvoCompanion.Core.Actions;
 using EvoCompanion.Core.Config;
 using EvoCompanion.Core.Input;
+using EvoCompanion.Core.Timing;
 using EvoCompanion.Input.Windows;
 using EvoCompanion.Input.Windows.DirectInput;
 using EvoCompanion.Input.Windows.Keyboard;
@@ -25,7 +26,8 @@ public sealed class InputService : IDisposable
         BindingsFile bindings,
         Action<LogicalInputEvent> onLogicalEvent,
         Action<PassthroughOutput, bool> onPassthrough,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        IClock? clock = null)
     {
         _onLogicalEvent = onLogicalEvent ?? throw new ArgumentNullException(nameof(onLogicalEvent));
         _onPassthrough = onPassthrough ?? throw new ArgumentNullException(nameof(onPassthrough));
@@ -38,8 +40,9 @@ public sealed class InputService : IDisposable
             _hiddenWindow,
             new HighResolutionTickTimer(),
             500.0,
-            loggerFactory.CreateLogger<DirectInputListener>());
-        _keyboardHook = new LowLevelKeyboardHook();
+            loggerFactory.CreateLogger<DirectInputListener>(),
+            clock);
+        _keyboardHook = new LowLevelKeyboardHook(clock);
 
         _directInput.InputReceived += OnRawInput;
         _keyboardHook.InputReceived += OnRawInput;

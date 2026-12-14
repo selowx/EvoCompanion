@@ -27,6 +27,7 @@ public sealed partial class FfbViewModel : ObservableObject
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _autoSaveTimer;
     private bool _isLoading;
+    private string? _loadedCarId;
 
     public FfbViewModel(IModuleUiContext ctx)
     {
@@ -217,6 +218,13 @@ public sealed partial class FfbViewModel : ObservableObject
 
     private void OnRefreshTick(object? sender, EventArgs e)
     {
+        var currentCarId = _ctx.CurrentSession?.CarId;
+        if (!string.Equals(currentCarId, _loadedCarId, StringComparison.Ordinal) && !_autoSaveTimer.IsEnabled)
+        {
+            _loadedCarId = currentCarId;
+            LoadFromSettings();
+        }
+
         if (!_ctx.Diagnostics.TryGet<FfbDiagnostics>(FfbModule.ModuleId, out var diag) || diag is null)
         {
             return;

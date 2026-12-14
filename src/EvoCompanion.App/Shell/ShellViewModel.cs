@@ -23,6 +23,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private BindingRowViewModel? _learningRow;
     private ActionBindingRowViewModel? _learningActionRow;
+    private long _lastLogVersion = -1;
 
     public ShellViewModel(Bootstrapper app)
     {
@@ -223,8 +224,13 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             NotificationBanner = $"[{latest.Level}] ({latest.ModuleId}) {latest.Text}";
         }
 
-        var lines = _app.LogSink.Snapshot();
-        LogText = string.Join(Environment.NewLine, lines);
+        var logVersion = _app.LogSink.Version;
+        if (logVersion != _lastLogVersion)
+        {
+            _lastLogVersion = logVersion;
+            var lines = _app.LogSink.Snapshot();
+            LogText = string.Join(Environment.NewLine, lines);
+        }
 
         _overlayManager.Refresh(frame.Status, _app.DispatcherService.KillSwitchEngaged);
         if (EditOverlayLayoutMode != _overlayManager.IsEditLayoutMode)

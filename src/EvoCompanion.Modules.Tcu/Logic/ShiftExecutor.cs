@@ -18,6 +18,7 @@ public sealed class ShiftExecutor
 
     private int _lastFailedUpGear = int.MinValue;
     private int _consecutiveUpFails;
+    private long _pendingRequestId;
 
     public bool IsPending { get; private set; }
     public bool IsBusy => IsPending || _remainingSteps > 0;
@@ -69,6 +70,37 @@ public sealed class ShiftExecutor
         _remainingSteps = decision.Steps;
         EmitNextSequentialStep(currentGear, now, settings, actions);
         return true;
+    }
+
+    public void ProcessFeedback(IReadOnlyList<ActionFeedback> feedback)
+    {
+        if (!IsPending || _pendingRequestId == 0 || feedback is null || feedback.Count == 0)
+        {
+            return;
+        }
+
+        for (var i = 0; i < feedback.Count; i++)
+        {
+            var fb = feedback[i];
+            if (fb.RequestId != _pendingRequestId)
+            {
+                continue;
+            }
+
+            _pendingRequestId = 0;
+            if (fb.Result == ActionResult.Dropped)
+            {
+                // Action was gated/dropped (e.g. Alt-Tab Foreground, KillSwitch, MasterDisabled, Unbound).
+                // Cancel pending shift cleanly without counting toward LearnMaxGear or triggering a 2s fault suspend.
+                IsPending = false;
+                _remainingSteps = 0;
+                _activeDirection = ShiftDecisionKind.None;
+                _nextPulseAt = double.NegativeInfinity;
+                PendingUntil = double.NegativeInfinity;
+            }
+
+            break;
+        }
     }
 
     public void Update(
@@ -158,6 +190,7 @@ public sealed class ShiftExecutor
         _activeDirection = ShiftDecisionKind.None;
         _nextPulseAt = double.NegativeInfinity;
         PendingUntil = double.NegativeInfinity;
+        _pendingRequestId = 0;
         _heldSlotGear = null;
         actions.ReleaseAll();
     }
@@ -173,6 +206,7 @@ public sealed class ShiftExecutor
         _suspendedUntil = double.NegativeInfinity;
         _lastFailedUpGear = int.MinValue;
         _consecutiveUpFails = 0;
+        _pendingRequestId = 0;
         LastShiftTime = -100.0;
         LastUpshiftTime = -100.0;
         ShiftCount = 0;
@@ -199,9 +233,10 @@ public sealed class ShiftExecutor
         }
 
         var nextId = GetSlotActionId(targetGear);
+        _pendingRequestId = 0;
         if (nextId is not null && _heldSlotGear != targetGear)
         {
-            actions.Hold(nextId);
+            _pendingRequestId = actions.Hold(nextId);
             _heldSlotGear = targetGear;
         }
 
@@ -233,6 +268,6 @@ public sealed class ShiftExecutor
             LastUpshiftTime = now;
         }
 
-        actions.Pulse(_activeDirection == ShiftDecisionKind.Up ? ActionShiftUp : ActionShiftDown, pulseMs);
+        _pendingRequestId = actions.Pulse(_activeDirection == ShiftDecisionKind.Up ? ActionShiftUp : ActionShiftDown, pulseMs);
     }
 }

@@ -137,7 +137,8 @@ public sealed class VJoyEmitter : IOutputEmitter
             {
                 try
                 {
-                    VJoyNative.SetAxis(AxisMid, device, usage);
+                    // SetVJoyAxis maps [0..1] to [AxisMin..AxisMax], so neutral/released pedal axis is AxisMin (0%)
+                    VJoyNative.SetAxis(AxisMin, device, usage);
                 }
                 catch
                 {

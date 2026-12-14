@@ -139,6 +139,28 @@ public sealed class GainNudgerTests
         Assert.Equal(20.0f, floorNudger.CurrentGainPct, 2);
     }
 
+    [Fact]
+    public void OnActionDropped_RollsBackGainAndAbortsActiveBatch()
+    {
+        var nudger = new GainNudger();
+        var settings = new FfbSettings { NudgerEnabled = true, StepPctPerPress = 1.0f };
+        nudger.InitializeGain(100f);
+
+        nudger.OnRecommendation(MakeRec(100f, 95f, 0.85f));
+        nudger.OnRecommendation(MakeRec(100f, 95f, 0.85f));
+
+        var pitFrame = TelemetryFrame.Empty with { Status = GameStatus.Live, IsFresh = true, InPit = true, SpeedKmh = 0f };
+        var r1 = nudger.Step(10.0, in pitFrame, 0.0f, applyNowPressed: false, settings);
+        Assert.Equal(-1, r1.EmitDirection);
+        Assert.Equal(99f, nudger.CurrentGainPct, 2);
+
+        // Dispatcher dropped the pulse (e.g. Unbound / KillSwitch) -> rolls back to 100% and cancels remaining presses
+        nudger.OnActionDropped(-1.0f, settings);
+        Assert.Equal(100f, nudger.CurrentGainPct, 2);
+        Assert.Equal(0f, nudger.SessionCumulativeDeltaPct, 2);
+        Assert.Equal(NudgerState.Idle, nudger.State);
+    }
+
     private static GainRecommendation MakeRec(float cur, float rec, float confidence) =>
         new(cur, rec, rec / cur, confidence, 180.0, 0f, 0f, 0f);
 }

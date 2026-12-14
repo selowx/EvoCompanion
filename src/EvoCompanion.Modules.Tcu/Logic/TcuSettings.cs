@@ -62,6 +62,29 @@ public sealed record TcuSettings
         _ => Comfort ?? TcuModeProfile.CreateComfort()
     };
 
+    public TcuSettings Clamp() => this with
+    {
+        HUp = float.IsFinite(HUp) ? Math.Clamp(HUp, 0.01f, 0.25f) : 0.06f,
+        HDn = float.IsFinite(HDn) ? Math.Clamp(HDn, 0.01f, 0.25f) : 0.06f,
+        ROverRev = float.IsFinite(ROverRev) ? Math.Clamp(ROverRev, 0.75f, 0.99f) : 0.95f,
+        RLimiter = float.IsFinite(RLimiter) ? Math.Clamp(RLimiter, 0.85f, 1.00f) : 0.985f,
+        CooldownBrake = double.IsFinite(CooldownBrake) ? Math.Clamp(CooldownBrake, 0.05, 2.0) : 0.25,
+        VStopKmh = float.IsFinite(VStopKmh) ? Math.Clamp(VStopKmh, 1.0f, 30.0f) : 8.0f,
+        PulseMs = Math.Clamp(PulseMs, 20, 120),
+        ConfirmTimeout = double.IsFinite(ConfirmTimeout) ? Math.Clamp(ConfirmTimeout, 0.15, 2.5) : 0.5,
+        InterPulse = double.IsFinite(InterPulse) ? Math.Clamp(InterPulse, 0.02, 0.5) : 0.06,
+        ManualTimeoutSeconds = double.IsFinite(ManualTimeoutSeconds) ? Math.Clamp(ManualTimeoutSeconds, 1.0, 60.0) : 8.0,
+        PaddleHoldToAutoSeconds = double.IsFinite(PaddleHoldToAutoSeconds) ? Math.Clamp(PaddleHoldToAutoSeconds, 0.0, 10.0) : 1.5,
+        AdaptiveRelaxSeconds = double.IsFinite(AdaptiveRelaxSeconds) ? Math.Clamp(AdaptiveRelaxSeconds, 3.0, 120.0) : 15.0,
+        FallbackRatioStep = float.IsFinite(FallbackRatioStep) ? Math.Clamp(FallbackRatioStep, 0.55f, 0.95f) : 0.78f,
+        SlipThreshold = float.IsFinite(SlipThreshold) ? Math.Clamp(SlipThreshold, 0.03f, 0.80f) : 0.15f,
+        Comfort = Comfort ?? TcuModeProfile.CreateComfort(),
+        Sport = Sport ?? TcuModeProfile.CreateSport(),
+        Track = Track ?? TcuModeProfile.CreateTrack(),
+        PrndGateMap = PrndGateMap ?? CreateDefaultPrndMap(),
+        LearnedRatios = LearnedRatios ?? new Dictionary<int, float>()
+    };
+
     public static Dictionary<string, TcuSelector> CreateDefaultPrndMap() => new(StringComparer.Ordinal)
     {
         ["tcu.gate_R"] = TcuSelector.R,

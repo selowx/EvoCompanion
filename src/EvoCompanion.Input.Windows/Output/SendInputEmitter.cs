@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using EvoCompanion.Core.Actions;
+using Microsoft.Extensions.Logging;
 using Windows.Win32;
 using Windows.Win32.UI.Input.KeyboardAndMouse;
 
@@ -9,6 +11,13 @@ public sealed class SendInputEmitter : IOutputEmitter
 {
     private readonly object _sync = new();
     private readonly HashSet<(ushort ScanCode, bool Extended)> _heldKeys = [];
+    private readonly ILogger? _logger;
+    private long _lastUipiWarnTicks;
+
+    public SendInputEmitter(ILogger? logger = null)
+    {
+        _logger = logger;
+    }
 
     public bool IsAvailable => true;
 
@@ -56,7 +65,7 @@ public sealed class SendInputEmitter : IOutputEmitter
         ReleaseAll();
     }
 
-    private static unsafe void SendScanCode(ushort scanCode, bool extended, bool keyUp)
+    private unsafe void SendScanCode(ushort scanCode, bool extended, bool keyUp)
     {
         var flags = KEYBD_EVENT_FLAGS.KEYEVENTF_SCANCODE;
         if (extended)
@@ -85,6 +94,20 @@ public sealed class SendInputEmitter : IOutputEmitter
             }
         };
 
-        PInvoke.SendInput(new ReadOnlySpan<INPUT>(ref input), Unsafe.SizeOf<INPUT>());
+        var sent = PInvoke.SendInput(new ReadOnlySpan<INPUT>(ref input), Unsafe.SizeOf<INPUT>());
+        if (sent == 0 && _logger is not null)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (_lastUipiWarnTicks == 0 ||
+                System.Diagnostics.Stopwatch.GetElapsedTime(_lastUipiWarnTicks, nowTicks).TotalSeconds >= 10.0)
+            {
+                _lastUipiWarnTicks = nowTicks;
+                var err = Marshal.GetLastWin32Error();
+                _logger.LogWarning(
+                    "SendInput returned 0 (Win32 error {Err}) for scanCode 0x{Scan:X2}. If AC EVO is running as Administrator, Windows UIPI blocks injected keys unless both run at the same privilege level.",
+                    err,
+                    scanCode);
+            }
+        }
     }
 }

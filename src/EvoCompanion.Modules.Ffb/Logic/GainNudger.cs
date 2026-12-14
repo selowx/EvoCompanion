@@ -41,6 +41,15 @@ public sealed class GainNudger
         _currentGainPct = gainPct;
     }
 
+    public void OnActionDropped(float droppedStepDeltaPct, FfbSettings settings)
+    {
+        _currentGainPct = Math.Clamp(_currentGainPct - droppedStepDeltaPct, settings.GainMinPct, settings.GainMaxPct);
+        _sessionCumulativeDeltaPct -= droppedStepDeltaPct;
+        _remainingPresses = 0;
+        _pressDirection = 0;
+        State = settings.NudgerEnabled ? NudgerState.Idle : NudgerState.Disabled;
+    }
+
     public void OnRecommendation(GainRecommendation rec)
     {
         if (_latestRec is not null &&

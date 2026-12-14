@@ -10,6 +10,7 @@ namespace EvoCompanion.Telemetry.AcEvo;
 public sealed class AcEvoTelemetrySource : ITelemetrySource
 {
     private const double GraphicsIntervalSeconds = 1.0 / 60.0;
+    private const double StaticCheckIntervalSeconds = 1.0;
     private const double OpenRetryIntervalSeconds = 1.0;
 
     private readonly AcEvoAdapterOptions _options;
@@ -24,7 +25,9 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
     private AcEvoGraphics _lastGraphics;
     private AcEvoStatic _lastStatic;
     private SessionInfo? _lastSession;
-    private string _lastCarTrackKey = string.Empty;
+    private string _lastCarRaw = string.Empty;
+    private string _lastTrackRaw = string.Empty;
+    private double _lastStaticReadTime = double.NegativeInfinity;
     private string _cachedPerformanceModeName = string.Empty;
 
     public AcEvoTelemetrySource(
@@ -102,7 +105,10 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
                         _reader.Close();
                         hasPhysics = false;
                         lastPacketId = -1;
-                        _lastCarTrackKey = string.Empty;
+                        _lastCarRaw = string.Empty;
+                        _lastTrackRaw = string.Empty;
+                        _lastStaticReadTime = double.NegativeInfinity;
+                        _lastSession = null;
                         hub.Publish(new TelemetryFrame
                         {
                             Timestamp = now,
@@ -132,7 +138,7 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
                             _reader.TryReadStatic(out _lastStatic);
                             _cachedPerformanceModeName = ReadPerformanceModeName(in _lastGraphics);
                             lastGraphicsRead = now;
-                            CheckSessionChange(in latestPhysics, hub);
+                            CheckSessionChange(in latestPhysics, now, forceStaticRead: true, hub);
                         }
                     }
 
@@ -162,7 +168,7 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
                     {
                         _lastGraphics = gfx;
                         _cachedPerformanceModeName = ReadPerformanceModeName(in _lastGraphics);
-                        CheckSessionChange(in latestPhysics, hub);
+                        CheckSessionChange(in latestPhysics, now, forceStaticRead: false, hub);
                     }
                 }
 
@@ -190,7 +196,7 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
         }
     }
 
-    private unsafe void CheckSessionChange(in AcEvoPhysics physics, TelemetryHub hub)
+    private unsafe void CheckSessionChange(in AcEvoPhysics physics, double now, bool forceStaticRead, TelemetryHub hub)
     {
         string car;
         fixed (byte* pCar = _lastGraphics.CarModel)
@@ -198,20 +204,35 @@ public sealed class AcEvoTelemetrySource : ITelemetrySource
             car = AcEvoConstants.ReadFixedAscii(pCar, 33);
         }
 
-        _reader.TryReadStatic(out var st);
-        _lastStatic = st;
+        var carChanged = !string.Equals(car, _lastCarRaw, StringComparison.Ordinal);
+        var shouldReadStatic = forceStaticRead ||
+            carChanged ||
+            double.IsNegativeInfinity(_lastStaticReadTime) ||
+            now - _lastStaticReadTime >= StaticCheckIntervalSeconds;
 
-        var track = AcEvoConstants.ReadFixedAscii(st.Track, 33);
+        var track = _lastTrackRaw;
+        if (shouldReadStatic)
+        {
+            _lastStaticReadTime = now;
+            if (_reader.TryReadStatic(out var st))
+            {
+                _lastStatic = st;
+                track = AcEvoConstants.ReadFixedAscii(st.Track, 33);
+            }
+        }
 
-        var key = $"{car}|{track}";
         if (string.IsNullOrEmpty(car) && string.IsNullOrEmpty(track))
         {
             return;
         }
 
-        if (!string.Equals(key, _lastCarTrackKey, StringComparison.Ordinal))
+        var trackChanged = !string.Equals(track, _lastTrackRaw, StringComparison.Ordinal);
+        var needsInitialMaxRpmFill = _lastSession is { StaticMaxRpm: <= 0f } && physics.CurrentMaxRpm > 0;
+
+        if (carChanged || trackChanged || needsInitialMaxRpmFill)
         {
-            _lastCarTrackKey = key;
+            _lastCarRaw = car;
+            _lastTrackRaw = track;
             var session = AcEvoFrameMapper.MapSession(in physics, in _lastGraphics, in _lastStatic);
             _lastSession = session;
             hub.PublishSession(session);

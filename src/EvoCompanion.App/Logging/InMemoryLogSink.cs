@@ -10,6 +10,9 @@ public sealed class InMemoryLogSink : ILogEventSink
 
     private readonly ConcurrentQueue<string> _entries = new();
     private int _count;
+    private long _version;
+
+    public long Version => Volatile.Read(ref _version);
 
     public void Emit(LogEvent logEvent)
     {
@@ -32,6 +35,8 @@ public sealed class InMemoryLogSink : ILogEventSink
                 break;
             }
         }
+
+        Interlocked.Increment(ref _version);
     }
 
     public IReadOnlyList<string> Snapshot() => _entries.ToArray();

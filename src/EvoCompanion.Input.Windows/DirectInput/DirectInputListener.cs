@@ -9,10 +9,12 @@ namespace EvoCompanion.Input.Windows.DirectInput;
 public sealed class DirectInputListener : IRawInputSource
 {
     private const float AxisChangeThreshold = 0.002f;
-    private const double ReEnumerateIntervalSeconds = 2.0;
+    private const double ReEnumerateIntervalSeconds = 3.0;
+    private const int DisconnectFailureThreshold = 5;
 
     private readonly IWindowHandleProvider _hwndProvider;
     private readonly ITickTimer? _timer;
+    private readonly IClock? _clock;
     private readonly double _pollHz;
     private readonly ILogger? _logger;
 
@@ -24,10 +26,12 @@ public sealed class DirectInputListener : IRawInputSource
         IWindowHandleProvider hwndProvider,
         ITickTimer? timer = null,
         double pollHz = 500.0,
-        ILogger? logger = null)
+        ILogger? logger = null,
+        IClock? clock = null)
     {
         _hwndProvider = hwndProvider ?? throw new ArgumentNullException(nameof(hwndProvider));
         _timer = timer;
+        _clock = clock;
         _pollHz = Math.Clamp(pollHz, 60.0, 1000.0);
         _logger = logger;
     }
@@ -84,28 +88,39 @@ public sealed class DirectInputListener : IRawInputSource
 
         using var directInput = DInput.DirectInput8Create();
         var devices = new List<TrackedDevice>();
-        var needsReEnum = true;
-        var lastEnumTime = -ReEnumerateIntervalSeconds;
+        var lastEnumTime = double.NegativeInfinity;
 
         try
         {
             while (!ct.IsCancellationRequested)
             {
-                var now = Stopwatch.GetElapsedTime(startTs).TotalSeconds;
+                var now = _clock is not null
+                    ? _clock.Now
+                    : Stopwatch.GetElapsedTime(startTs).TotalSeconds;
 
-                if (needsReEnum && now - lastEnumTime >= ReEnumerateIntervalSeconds)
+                // Periodically scan for hot-plugged USB devices (shifters, button boxes, wheelbases)
+                if (double.IsNegativeInfinity(lastEnumTime) || now - lastEnumTime >= ReEnumerateIntervalSeconds)
                 {
                     lastEnumTime = now;
                     AttachDevices(directInput, devices);
-                    needsReEnum = devices.Count == 0;
                 }
 
-                for (var i = 0; i < devices.Count; i++)
+                for (var i = devices.Count - 1; i >= 0; i--)
                 {
                     var tracked = devices[i];
-                    if (!PollDevice(tracked, now))
+                    if (PollDevice(tracked, now))
                     {
-                        needsReEnum = true;
+                        tracked.ConsecutiveFailures = 0;
+                    }
+                    else
+                    {
+                        tracked.ConsecutiveFailures++;
+                        if (tracked.ConsecutiveFailures >= DisconnectFailureThreshold)
+                        {
+                            _logger?.LogInformation("DirectInput device disconnected: {Name} ({Guid})", tracked.ProductName, tracked.DeviceId);
+                            tracked.Dispose();
+                            devices.RemoveAt(i);
+                        }
                     }
                 }
 
@@ -325,6 +340,7 @@ public sealed class DirectInputListener : IRawInputSource
         public int ButtonCount { get; }
         public int PovCount { get; }
         public bool HasInitialState { get; set; }
+        public int ConsecutiveFailures { get; set; }
         public bool[] LastButtons { get; }
         public int[] LastPovs { get; }
         public float[] LastAxes { get; }

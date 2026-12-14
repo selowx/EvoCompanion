@@ -6,6 +6,8 @@ public sealed class BlinkerStateMachine
 {
     private double _tOn;
     private double? _armSince;
+    private double? _returnSince;
+    private bool _comfortEligible;
     private double _cancelEmitTime;
     private double _lastEmitTime = double.NegativeInfinity;
     private double _cooldownUntil;
@@ -89,7 +91,7 @@ public sealed class BlinkerStateMachine
         {
             if (trackedDir != BlinkerDirection.None && trackedDir != _exhaustedDirection)
             {
-                EnterPending(trackedDir, now);
+                EnterPending(trackedDir, now, frame.SpeedKmh, settings);
             }
             else
             {
@@ -107,7 +109,7 @@ public sealed class BlinkerStateMachine
 
             if (trackedDir != Direction)
             {
-                EnterPending(trackedDir, now);
+                EnterPending(trackedDir, now, frame.SpeedKmh, settings);
                 return default;
             }
 
@@ -119,6 +121,7 @@ public sealed class BlinkerStateMachine
                 {
                     State = BlinkerState.Armed;
                     _armSince = null;
+                    _returnSince = null;
                     return default;
                 }
             }
@@ -127,8 +130,12 @@ public sealed class BlinkerStateMachine
                 _armSince = null;
             }
 
+            // Comfort lane-change cancels only if activated while moving above ComfortMinSpeed
+            // and steering is back near center (never cancels instantly after leaving a stoplight or mid-ramp).
             if (settings.ComfortEnabled &&
+                _comfortEligible &&
                 frame.SpeedKmh >= settings.ComfortMinSpeed &&
+                s <= steer.ReturnThresholdDeg &&
                 now - _tOn >= settings.ComfortDuration)
             {
                 return TryEmitCancel(now, Direction, trackingSource, settings);
@@ -147,14 +154,28 @@ public sealed class BlinkerStateMachine
 
             if (trackedDir != Direction)
             {
-                EnterPending(trackedDir, now);
+                EnterPending(trackedDir, now, frame.SpeedKmh, settings);
                 return default;
             }
 
             var s = SteeringAngleProvider.SignedProgress(steer.AngleDeg, Direction);
             if (s <= steer.ReturnThresholdDeg)
             {
-                return TryEmitCancel(now, Direction, trackingSource, settings);
+                if (settings.ReturnDwell <= 0.0)
+                {
+                    return TryEmitCancel(now, Direction, trackingSource, settings);
+                }
+
+                _returnSince ??= now;
+                if (now - _returnSince.Value >= settings.ReturnDwell)
+                {
+                    _returnSince = null;
+                    return TryEmitCancel(now, Direction, trackingSource, settings);
+                }
+            }
+            else
+            {
+                _returnSince = null;
             }
 
             return default;
@@ -176,7 +197,7 @@ public sealed class BlinkerStateMachine
 
             if (trackedDir != Direction)
             {
-                EnterPending(trackedDir, now);
+                EnterPending(trackedDir, now, frame.SpeedKmh, settings);
                 return default;
             }
 
@@ -217,12 +238,22 @@ public sealed class BlinkerStateMachine
         return default;
     }
 
+    public void NotifyEmitDropped()
+    {
+        if (State == BlinkerState.Cancelling)
+        {
+            ResetToOff();
+        }
+    }
+
     public void Reset()
     {
         State = BlinkerState.Off;
         Direction = BlinkerDirection.None;
         _tOn = 0.0;
         _armSince = null;
+        _returnSince = null;
+        _comfortEligible = false;
         _cancelEmitTime = 0.0;
         _lastEmitTime = double.NegativeInfinity;
         _cooldownUntil = 0.0;
@@ -232,12 +263,14 @@ public sealed class BlinkerStateMachine
         EmitCount = 0;
     }
 
-    private void EnterPending(BlinkerDirection dir, double now)
+    private void EnterPending(BlinkerDirection dir, double now, float speedKmh, BlinkerSettings settings)
     {
         State = BlinkerState.Pending;
         Direction = dir;
         _tOn = now;
         _armSince = null;
+        _returnSince = null;
+        _comfortEligible = settings.ComfortEnabled && speedKmh >= settings.ComfortMinSpeed;
         _retries = 0;
         _emitsThisActivation = 0;
     }
@@ -247,6 +280,8 @@ public sealed class BlinkerStateMachine
         State = BlinkerState.Cooldown;
         Direction = BlinkerDirection.None;
         _armSince = null;
+        _returnSince = null;
+        _comfortEligible = false;
         _retries = 0;
         _emitsThisActivation = 0;
         _cooldownUntil = until;
@@ -257,6 +292,8 @@ public sealed class BlinkerStateMachine
         State = BlinkerState.Off;
         Direction = BlinkerDirection.None;
         _armSince = null;
+        _returnSince = null;
+        _comfortEligible = false;
         _retries = 0;
         _emitsThisActivation = 0;
     }

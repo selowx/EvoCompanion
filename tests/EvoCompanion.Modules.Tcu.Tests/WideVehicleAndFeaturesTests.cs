@@ -46,6 +46,7 @@ public sealed class WideVehicleAndFeaturesTests
     [InlineData("mercedes_amg_gt3_evo", "Mercedes-AMG GT3 Evo", true)]
     [InlineData("mercedes_amg_gt2", "Mercedes-AMG GT2", true)]
     [InlineData("ferrari_sf25", "Ferrari SF-25", true)]
+    [InlineData("ferrari_f2004", "Ferrari F2004", true)]
     [InlineData("lamborghini_huracan_st", "Lamborghini Huracan Super Trofeo", true)]
     [InlineData("audi_rs3_lms", "Audi RS 3 LMS TCR", true)]
     [InlineData("mazda_mx5_cup", "Mazda MX-5 Cup", true)]
@@ -391,5 +392,56 @@ public sealed class WideVehicleAndFeaturesTests
 
         Assert.Equal(ShiftDecisionKind.Down, lugDec.Kind);
         Assert.Equal(ShiftDecisionReason.AntiLug, lugDec.Reason);
+    }
+
+    [Fact]
+    public void SingleSpeedEv_AutoDisablesTcu_AndTcuSettingsClampSanitizesInvalidValues()
+    {
+        Assert.True(CarCategoryClassifier.IsSingleSpeedEv("alfa_romeo_junior_elettrica", "Alfa Romeo Junior Veloce Elettrica"));
+        Assert.True(CarCategoryClassifier.IsSingleSpeedEv("alpine_a290_beta", "Alpine A290_β"));
+        Assert.False(CarCategoryClassifier.ShouldEnableTcu(CarTcuPolicy.AutoDetect, "alfa_romeo_junior_elettrica", "Alfa Romeo Junior Veloce Elettrica"));
+        Assert.False(CarCategoryClassifier.ShouldEnableTcu(CarTcuPolicy.AutoDetect, "unknown_ev", "Unknown EV", sessionMaxGear: 1));
+
+        var bad = new TcuSettings
+        {
+            HUp = -1f,
+            HDn = 5f,
+            ROverRev = 2.0f,
+            PulseMs = 5000,
+            FallbackRatioStep = 0.0f,
+            VStopKmh = float.NaN
+        }.Clamp();
+
+        Assert.InRange(bad.HUp, 0.01f, 0.25f);
+        Assert.InRange(bad.HDn, 0.01f, 0.25f);
+        Assert.InRange(bad.ROverRev, 0.75f, 0.99f);
+        Assert.InRange(bad.PulseMs, 20, 120);
+        Assert.InRange(bad.FallbackRatioStep, 0.55f, 0.95f);
+        Assert.Equal(8.0f, bad.VStopKmh);
+    }
+
+    [Fact]
+    public void ShiftExecutor_DroppedActionFeedback_DoesNotLearnFalseMaxGearOrSuspend()
+    {
+        var executor = new ShiftExecutor();
+        var sink = new RecordingSink();
+        var settings = new TcuSettings { ConfirmTimeout = 0.50 };
+        int? learnedMax = null;
+
+        // Simulate 3 consecutive upshift pulses dropped by ForegroundGate (alt-tab)
+        for (var i = 0; i < 3; i++)
+        {
+            var t = 1.0 + i * 1.0;
+            Assert.True(executor.TryStart(new ShiftDecision(ShiftDecisionKind.Up, 1, ShiftDecisionReason.Upshift), 3, t, settings, sink));
+            Assert.True(executor.IsPending);
+
+            // Dispatcher reports Dropped (RequestId = i + 1)
+            executor.ProcessFeedback([new ActionFeedback(i + 1, ShiftExecutor.ActionShiftUp, ActionResult.Dropped, "Foreground", t + 0.01)]);
+            executor.Update(3, t + 0.02, settings, sink, null, g => learnedMax = g);
+
+            Assert.False(executor.IsPending);
+            Assert.False(executor.IsSuspended(t + 0.05));
+            Assert.Null(learnedMax);
+        }
     }
 }

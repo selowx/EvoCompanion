@@ -5,6 +5,7 @@ public sealed record BlinkerSettings
     public float ArmDeg { get; init; } = 50.0f;
     public float ReturnDeg { get; init; } = 18.0f;
     public double ArmDwell { get; init; } = 0.10;
+    public double ReturnDwell { get; init; }
     public bool ScaleWithLock { get; init; } = true;
     public SteerSourceMode SteerSource { get; init; } = SteerSourceMode.Auto;
     public float WheelRotationDeg { get; init; } = 900.0f;
@@ -32,6 +33,7 @@ public sealed record BlinkerSettings
             ArmDeg = arm,
             ReturnDeg = ret,
             ArmDwell = Math.Clamp(ArmDwell, 0.0, 2.0),
+            ReturnDwell = Math.Clamp(ReturnDwell, 0.0, 0.5),
             WheelRotationDeg = Math.Clamp(WheelRotationDeg, 180.0f, 1800.0f),
             SteerLockDeg = lockDeg,
             ComfortDuration = Math.Clamp(ComfortDuration, 0.5, 15.0),

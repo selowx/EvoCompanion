@@ -11,9 +11,10 @@ public static class SteeringAngleProvider
         TelemetryFrame frame,
         SessionInfo? session,
         IInputState inputState,
-        BlinkerSettings settings)
+        BlinkerSettings settings,
+        float? estimatedLockDeg = null)
     {
-        var telemetryLock = settings.SteerLockDeg ?? session?.SteerLockDeg;
+        var telemetryLock = settings.SteerLockDeg ?? session?.SteerLockDeg ?? estimatedLockDeg;
         var available = false;
         var angleDeg = 0.0f;
         var effectiveLock = telemetryLock ?? settings.WheelRotationDeg;

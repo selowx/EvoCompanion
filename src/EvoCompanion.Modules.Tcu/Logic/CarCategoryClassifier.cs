@@ -12,9 +12,15 @@ public static class CarCategoryClassifier
     private static readonly HashSet<string> AlwaysRaceTokens = new(StringComparer.OrdinalIgnoreCase)
     {
         "gt2", "gte", "gtc", "tcr", "lms", "lmp", "lmp1", "lmp2", "lmp3", "lmh", "lmdh",
-        "f1", "f2", "f3", "f4", "sf25", "formula", "cup", "challenge", "trofeo", "dtm",
+        "f1", "f2", "f3", "f4", "sf25", "f2004", "f2002", "f138", "gp2", "gp3", "indycar",
+        "formula", "cup", "challenge", "trofeo", "dtm", "academy", "prototype", "supercars", "v8sc",
         "wrc", "rally", "rally1", "rally2", "nascar", "racing", "race", "rsr", "gt3r",
         "fxx", "supercup", "gtwc", "touring"
+    };
+
+    private static readonly HashSet<string> SingleSpeedEvTokens = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "elettrica", "a290", "a290b"
     };
 
     private static readonly HashSet<string> RaceQualifiers = new(StringComparer.OrdinalIgnoreCase)
@@ -99,10 +105,36 @@ public static class CarCategoryClassifier
         return false;
     }
 
-    public static bool ShouldEnableTcu(CarTcuPolicy policy, string? carId, string? carDisplayName) => policy switch
+    public static bool IsSingleSpeedEv(string? carId, string? carDisplayName)
+    {
+        if (string.IsNullOrWhiteSpace(carId) && string.IsNullOrWhiteSpace(carDisplayName))
+        {
+            return false;
+        }
+
+        var combined = string.Concat(carId ?? string.Empty, " ", carDisplayName ?? string.Empty);
+        if (combined.Contains("a290_", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("a290 β", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var tokens = combined.Split(TokenSeparators, StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < tokens.Length; i++)
+        {
+            if (SingleSpeedEvTokens.Contains(tokens[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static bool ShouldEnableTcu(CarTcuPolicy policy, string? carId, string? carDisplayName, int? sessionMaxGear = null) => policy switch
     {
         CarTcuPolicy.AlwaysEnable => true,
         CarTcuPolicy.AlwaysDisable => false,
-        _ => !IsRaceCar(carId, carDisplayName)
+        _ => sessionMaxGear != 1 && !IsSingleSpeedEv(carId, carDisplayName) && !IsRaceCar(carId, carDisplayName)
     };
 }

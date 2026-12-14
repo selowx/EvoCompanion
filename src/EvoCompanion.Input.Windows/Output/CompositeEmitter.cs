@@ -16,7 +16,7 @@ public sealed class CompositeEmitter : IOutputEmitter
 
     public static CompositeEmitter CreateDefault(ILogger? logger = null)
     {
-        return new CompositeEmitter(new SendInputEmitter(), new VJoyEmitter(logger));
+        return new CompositeEmitter(new SendInputEmitter(logger), new VJoyEmitter(logger));
     }
 
     public bool IsAvailable => _vjoy.IsAvailable;

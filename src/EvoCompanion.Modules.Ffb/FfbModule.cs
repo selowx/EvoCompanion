@@ -33,6 +33,8 @@ public sealed class FfbModule : IModule
     private float[] _cachedHistogram60 = new float[60];
     private long _gatedAfterDrivingStarted;
     private float? _lastObservedGameGainPct;
+    private long _pendingNudgeRequestId;
+    private float _pendingNudgeStepDelta;
 
     public FfbModule()
     {
@@ -105,6 +107,28 @@ public sealed class FfbModule : IModule
 
         var frame = ctx.Frame;
         var isLiveFresh = frame.Status == GameStatus.Live && frame.IsFresh;
+
+        // Reconcile dropped nudge pulses (e.g. KillSwitch, Foreground, Unbound) so CurrentGainPct does not drift
+        if (_pendingNudgeRequestId != 0 && ctx.Feedback.Count > 0)
+        {
+            for (var i = 0; i < ctx.Feedback.Count; i++)
+            {
+                var fb = ctx.Feedback[i];
+                if (fb.RequestId != _pendingNudgeRequestId)
+                {
+                    continue;
+                }
+
+                _pendingNudgeRequestId = 0;
+                if (fb.Result == ActionResult.Dropped)
+                {
+                    _nudger.OnActionDropped(_pendingNudgeStepDelta, _settings);
+                }
+
+                _pendingNudgeStepDelta = 0.0f;
+                break;
+            }
+        }
 
         // Auto-sync live per-car FFB gain from AC EVO shared memory (car_ffb_mupliplier) when available
         if (isLiveFresh &&
@@ -188,11 +212,13 @@ public sealed class FfbModule : IModule
         var nudgeResult = _nudger.Step(ctx.Time, in frame, _clipMonitor.Instant, applyNowPressed, _settings);
         if (nudgeResult.EmitDirection > 0)
         {
-            _ctx.Actions.Pulse(GainUpActionId, _settings.NudgePulseMs);
+            _pendingNudgeRequestId = _ctx.Actions.Pulse(GainUpActionId, _settings.NudgePulseMs);
+            _pendingNudgeStepDelta = _settings.StepPctPerPress;
         }
         else if (nudgeResult.EmitDirection < 0)
         {
-            _ctx.Actions.Pulse(GainDownActionId, _settings.NudgePulseMs);
+            _pendingNudgeRequestId = _ctx.Actions.Pulse(GainDownActionId, _settings.NudgePulseMs);
+            _pendingNudgeStepDelta = -_settings.StepPctPerPress;
         }
 
         if (nudgeResult.CompletedBatch)
@@ -318,5 +344,7 @@ public sealed class FfbModule : IModule
         _sampleGate.Reset();
         ResetHistogramPipeline();
         _nudger.Reset();
+        _pendingNudgeRequestId = 0;
+        _pendingNudgeStepDelta = 0.0f;
     }
 }

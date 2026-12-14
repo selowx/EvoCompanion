@@ -24,6 +24,8 @@ public sealed class IndicatorTracker
         TelemetryFrame frame,
         BlinkerSettings settings)
     {
+        var acceptShadowInput = frame.Status == GameStatus.Live && frame.IsFresh;
+
         for (var i = 0; i < inputs.Count; i++)
         {
             var ev = inputs[i];
@@ -35,6 +37,11 @@ public sealed class IndicatorTracker
             if (string.Equals(ev.Id, ResyncInputId, StringComparison.Ordinal))
             {
                 _shadowState = IndicatorState.Off;
+            }
+            else if (!acceptShadowInput)
+            {
+                // Ignore blinker keypresses while paused / in menus so shadow state never desyncs from the game
+                continue;
             }
             else if (string.Equals(ev.Id, LeftInputId, StringComparison.Ordinal))
             {
@@ -101,6 +108,18 @@ public sealed class IndicatorTracker
             if (ActiveSource == ResolvedTrackingSource.Shadow)
             {
                 TrackedState = IndicatorState.Off;
+            }
+        }
+    }
+
+    public void RevertSelfCancel(BlinkerDirection direction)
+    {
+        if (_shadowState == IndicatorState.Off && direction != BlinkerDirection.None)
+        {
+            _shadowState = direction == BlinkerDirection.Left ? IndicatorState.Left : IndicatorState.Right;
+            if (ActiveSource == ResolvedTrackingSource.Shadow)
+            {
+                TrackedState = _shadowState;
             }
         }
     }

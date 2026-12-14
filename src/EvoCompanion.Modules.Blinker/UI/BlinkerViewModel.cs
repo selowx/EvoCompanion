@@ -30,6 +30,7 @@ public sealed partial class BlinkerViewModel : ObservableObject
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _autoSaveTimer;
     private bool _isLoading;
+    private string? _loadedCarId;
 
     public BlinkerViewModel(IModuleUiContext ctx)
     {
@@ -188,6 +189,13 @@ public sealed partial class BlinkerViewModel : ObservableObject
 
     private void OnRefreshTick(object? sender, EventArgs e)
     {
+        var currentCarId = _ctx.CurrentSession?.CarId;
+        if (!string.Equals(currentCarId, _loadedCarId, StringComparison.Ordinal) && !_autoSaveTimer.IsEnabled)
+        {
+            _loadedCarId = currentCarId;
+            LoadFromSettings();
+        }
+
         if (!_ctx.Diagnostics.TryGet<BlinkerDiagnostics>(BlinkerModule.ModuleId, out var snap) || snap is null)
         {
             return;

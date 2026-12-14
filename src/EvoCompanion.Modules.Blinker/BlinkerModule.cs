@@ -17,6 +17,9 @@ public sealed class BlinkerModule : IModule
 
     private IModuleContext? _ctx;
     private BlinkerSettings _settings = new();
+    private float? _estimatedSteerLockDeg;
+    private long _pendingCancelRequestId;
+    private BlinkerDirection _pendingCancelDirection = BlinkerDirection.None;
 
     public ModuleDescriptor Descriptor { get; } = new(
         ModuleId,
@@ -51,6 +54,11 @@ public sealed class BlinkerModule : IModule
 
     public void OnSessionChanged(SessionInfo session)
     {
+        _stateMachine.Reset();
+        _tracker.Reset();
+        _estimatedSteerLockDeg = null;
+        _pendingCancelRequestId = 0;
+        _pendingCancelDirection = BlinkerDirection.None;
         ReloadSettings();
     }
 
@@ -61,11 +69,51 @@ public sealed class BlinkerModule : IModule
             return;
         }
 
-        _tracker.Update(ctx.Inputs, ctx.Frame, _settings);
-        var steer = SteeringAngleProvider.Resolve(ctx.Frame, ctx.Session, ctx.InputState, _settings);
+        // Reconcile dropped cancel pulses (e.g. KillSwitch / Foreground / Unbound)
+        if (_pendingCancelRequestId != 0 && ctx.Feedback.Count > 0)
+        {
+            for (var i = 0; i < ctx.Feedback.Count; i++)
+            {
+                var fb = ctx.Feedback[i];
+                if (fb.RequestId != _pendingCancelRequestId)
+                {
+                    continue;
+                }
+
+                _pendingCancelRequestId = 0;
+                if (fb.Result == ActionResult.Dropped)
+                {
+                    _stateMachine.NotifyEmitDropped();
+                    _tracker.RevertSelfCancel(_pendingCancelDirection);
+                }
+
+                _pendingCancelDirection = BlinkerDirection.None;
+                break;
+            }
+        }
+
+        var frame = ctx.Frame;
+        if (frame.Status == GameStatus.Live &&
+            frame.IsFresh &&
+            frame.SteerDegrees.HasValue &&
+            float.IsFinite(frame.SteerDegrees.Value) &&
+            float.IsFinite(frame.SteerNormalized) &&
+            MathF.Abs(frame.SteerNormalized) >= 0.20f)
+        {
+            var rawLock = 2.0f * MathF.Abs(frame.SteerDegrees.Value) / MathF.Abs(frame.SteerNormalized);
+            if (rawLock is >= 180.0f and <= 1800.0f)
+            {
+                _estimatedSteerLockDeg = _estimatedSteerLockDeg.HasValue
+                    ? _estimatedSteerLockDeg.Value + (rawLock - _estimatedSteerLockDeg.Value) * 0.15f
+                    : rawLock;
+            }
+        }
+
+        _tracker.Update(ctx.Inputs, frame, _settings);
+        var steer = SteeringAngleProvider.Resolve(frame, ctx.Session, ctx.InputState, _settings, _estimatedSteerLockDeg);
         var result = _stateMachine.Step(
             ctx.Time,
-            ctx.Frame,
+            frame,
             steer,
             _tracker.TrackedState,
             _tracker.ActiveSource,
@@ -76,7 +124,8 @@ public sealed class BlinkerModule : IModule
             var actionId = result.EmitCancel == BlinkerDirection.Left
                 ? CancelLeftActionId
                 : CancelRightActionId;
-            _ctx.Actions.Pulse(actionId, _settings.CancelPulseMs);
+            _pendingCancelRequestId = _ctx.Actions.Pulse(actionId, _settings.CancelPulseMs);
+            _pendingCancelDirection = result.EmitCancel;
             _tracker.NotifySelfCancel(result.EmitCancel);
         }
 
@@ -105,6 +154,9 @@ public sealed class BlinkerModule : IModule
     {
         _stateMachine.Reset();
         _tracker.Reset();
+        _estimatedSteerLockDeg = null;
+        _pendingCancelRequestId = 0;
+        _pendingCancelDirection = BlinkerDirection.None;
         _ctx = null;
     }
 

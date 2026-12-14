@@ -14,6 +14,10 @@ public sealed class OverlayManager : IDisposable
     private bool _editLayout;
     private bool _killSwitchEngaged;
     private bool _snapToGrid = true;
+    private GameStatus? _lastSyncedStatus;
+    private bool _lastSyncedKillSwitch;
+    private bool _lastSyncedEditLayout;
+    private bool _lastSyncedSnapToGrid;
     private bool _disposed;
 
     public OverlayManager(Bootstrapper app)
@@ -131,6 +135,16 @@ public sealed class OverlayManager : IDisposable
         }
 
         _killSwitchEngaged = killSwitchEngaged;
+
+        // Avoid 30 Hz Win32 SetWindowLong/ApplyLayout churn when nothing changed.
+        if (_lastSyncedStatus == currentStatus &&
+            _lastSyncedKillSwitch == killSwitchEngaged &&
+            _lastSyncedEditLayout == _editLayout &&
+            _lastSyncedSnapToGrid == _snapToGrid)
+        {
+            return;
+        }
+
         SyncWindows(currentStatus);
     }
 
@@ -178,6 +192,10 @@ public sealed class OverlayManager : IDisposable
 
     private void SyncWindows(GameStatus status)
     {
+        _lastSyncedStatus = status;
+        _lastSyncedKillSwitch = _killSwitchEngaged;
+        _lastSyncedEditLayout = _editLayout;
+        _lastSyncedSnapToGrid = _snapToGrid;
         SyncGridWindow();
 
         foreach (var (id, def) in _definitions)

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Threading.Channels;
 using EvoCompanion.Core.Input;
+using EvoCompanion.Core.Timing;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.WindowsAndMessaging;
@@ -20,6 +21,7 @@ public sealed class LowLevelKeyboardHook : IRawInputSource
         });
 
     private readonly HOOKPROC _hookProc;
+    private readonly IClock? _clock;
     private readonly long _startTimestamp = Stopwatch.GetTimestamp();
 
     private Thread? _hookThread;
@@ -28,8 +30,9 @@ public sealed class LowLevelKeyboardHook : IRawInputSource
     private volatile bool _running;
     private bool _disposed;
 
-    public LowLevelKeyboardHook()
+    public LowLevelKeyboardHook(IClock? clock = null)
     {
+        _clock = clock;
         // Keep delegate alive in a field for the lifetime of the hook.
         _hookProc = HookCallback;
     }
@@ -151,7 +154,9 @@ public sealed class LowLevelKeyboardHook : IRawInputSource
                 if (isDown || isUp)
                 {
                     var extended = (kb->flags & KBDLLHOOKSTRUCT_FLAGS.LLKHF_EXTENDED) != 0;
-                    var now = Stopwatch.GetElapsedTime(_startTimestamp).TotalSeconds;
+                    var now = _clock is not null
+                        ? _clock.Now
+                        : Stopwatch.GetElapsedTime(_startTimestamp).TotalSeconds;
                     _channel.Writer.TryWrite(new RawInputEvent(
                         RawInputSourceKind.Key,
                         KeyboardDeviceId,

@@ -269,6 +269,86 @@ public sealed class BlinkerStateMachineTests
         Assert.Empty(harness.Emitted);
     }
 
+    [Fact]
+    public void ShadowTracker_IgnoresKeypressesWhenPausedOrNotLive()
+    {
+        var harness = new BlinkerHarness(new BlinkerSettings { TrackingSource = Logic.TrackingSourceMode.Shadow });
+
+        // Pressing Left while game is Paused must NOT toggle shadow state
+        harness.Tick(
+            0.10,
+            steerDeg: 0f,
+            speedKmh: 0f,
+            indicators: null,
+            status: GameStatus.Paused,
+            inputs: [new LogicalInputEvent(Logic.IndicatorTracker.LeftInputId, LogicalInputEventType.Pressed, 1f, 0.10)]);
+
+        Assert.Equal(IndicatorState.Off, harness.LastDiag!.TrackedState);
+
+        // Returning to Live still shows Off
+        harness.Tick(0.20, steerDeg: 0f, speedKmh: 40f, indicators: null, status: GameStatus.Live);
+        Assert.Equal(IndicatorState.Off, harness.LastDiag!.TrackedState);
+        Assert.Equal(Logic.BlinkerState.Off, harness.LastDiag!.State);
+    }
+
+    [Fact]
+    public void ComfortMode_ActivatedAtStoplightOrMidRamp_DoesNotCancelPrematurely()
+    {
+        var settings = new BlinkerSettings
+        {
+            ComfortEnabled = true,
+            ComfortDuration = 3.0,
+            ComfortMinSpeed = 50.0f
+        };
+
+        // 1) Activated while stopped at a red light -> accelerating past 50 km/h 4s later must NOT auto-cancel via Comfort
+        var stoplightHarness = new BlinkerHarness(settings);
+        stoplightHarness.Tick(0.0, steerDeg: 0f, speedKmh: 0f, indicators: IndicatorState.Right);
+        stoplightHarness.Tick(4.0, steerDeg: 0f, speedKmh: 0f, indicators: IndicatorState.Right);
+        stoplightHarness.Tick(4.1, steerDeg: 5f, speedKmh: 65f, indicators: IndicatorState.Right);
+        Assert.Empty(stoplightHarness.Emitted);
+
+        // 2) Activated while cruising at 80 km/h, holding 35 deg on an off-ramp (> ReturnDeg 18) -> waits until straightened
+        var rampHarness = new BlinkerHarness(settings);
+        for (var i = 0; i <= 40; i++)
+        {
+            rampHarness.Tick(i * 0.1, steerDeg: 35f, speedKmh: 80f, indicators: IndicatorState.Right);
+        }
+
+        Assert.Empty(rampHarness.Emitted);
+
+        // Straighten back near center (10 deg <= 18 deg) -> cancels cleanly
+        rampHarness.Tick(4.1, steerDeg: 10f, speedKmh: 80f, indicators: IndicatorState.Right);
+        Assert.Single(rampHarness.Emitted);
+    }
+
+    [Fact]
+    public void BlinkerModule_EstimatesSteeringLockOnlineAndReconcilesDroppedCancelFeedback()
+    {
+        // Session has SteerLockDeg = null; car reports 135 deg at SteerNormalized = 0.5 -> 540 deg lock!
+        // Scaled ArmDeg = 50 * (540 / 900) = 30 deg
+        var lockHarness = new BlinkerHarness(
+            new BlinkerSettings { ScaleWithLock = true, ArmDeg = 50f, ReturnDeg = 18f, TrackingSource = Logic.TrackingSourceMode.Shadow },
+            session: new SessionInfo("gt_car", "GT Car", "track", 8000f, 6, SteerLockDeg: null));
+
+        lockHarness.Tick(0.00, steerDeg: 135f, speedKmh: 60f, indicators: null, steerNormalized: 0.50f);
+        Assert.InRange(lockHarness.LastDiag!.ArmThresholdDeg, 29.0f, 31.0f);
+
+        // Shadow press Left, arm at -40 deg, unwind to -5 deg -> emits cancel (RequestId = 1), then Dispatcher drops it
+        lockHarness.Tick(0.10, steerDeg: 0f, speedKmh: 60f, indicators: null, steerNormalized: 0f,
+            inputs: [new LogicalInputEvent(Logic.IndicatorTracker.LeftInputId, LogicalInputEventType.Pressed, 1f, 0.10)]);
+        lockHarness.Tick(0.20, steerDeg: -40f, speedKmh: 60f, indicators: null, steerNormalized: -0.15f);
+        lockHarness.Tick(0.35, steerDeg: -40f, speedKmh: 60f, indicators: null, steerNormalized: -0.15f);
+        lockHarness.Tick(0.45, steerDeg: -5f, speedKmh: 60f, indicators: null, steerNormalized: -0.02f);
+        Assert.Single(lockHarness.Emitted);
+
+        // Feedback reports Dropped -> shadow reverts to Left and no warning emitted
+        lockHarness.Tick(0.46, steerDeg: -5f, speedKmh: 60f, indicators: null, steerNormalized: -0.02f,
+            feedback: [new ActionFeedback(1, BlinkerModule.CancelLeftActionId, ActionResult.Dropped, "KillSwitch", 0.46)]);
+        Assert.Equal(IndicatorState.Left, lockHarness.LastDiag!.TrackedState);
+        Assert.Empty(lockHarness.Warnings);
+    }
+
     internal sealed class BlinkerHarness
     {
         private readonly BlinkerModule _module = new();
@@ -300,7 +380,9 @@ public sealed class BlinkerStateMachineTests
             IndicatorState? indicators,
             bool isFresh = true,
             GameStatus status = GameStatus.Live,
-            IReadOnlyList<LogicalInputEvent>? inputs = null)
+            IReadOnlyList<LogicalInputEvent>? inputs = null,
+            float steerNormalized = 0f,
+            IReadOnlyList<ActionFeedback>? feedback = null)
         {
             var dt = Math.Max(0.0, time - _lastTime);
             _lastTime = time;
@@ -312,6 +394,7 @@ public sealed class BlinkerStateMachineTests
                 IsFresh = isFresh,
                 SpeedKmh = speedKmh,
                 SteerDegrees = steerDeg,
+                SteerNormalized = steerNormalized,
                 Indicators = indicators
             };
 
@@ -324,7 +407,7 @@ public sealed class BlinkerStateMachineTests
                 Inputs = inputs ?? Array.Empty<LogicalInputEvent>(),
                 InputState = _inputState,
                 HighRate = Array.Empty<HighRateSample>(),
-                Feedback = Array.Empty<ActionFeedback>()
+                Feedback = feedback ?? Array.Empty<ActionFeedback>()
             };
 
             _module.OnTick(in tickCtx);
