@@ -3,11 +3,8 @@
 [![CI](https://github.com/selowx/EvoCompanion/actions/workflows/ci.yml/badge.svg)](https://github.com/selowx/EvoCompanion/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/selowx/EvoCompanion?include_prereleases&color=E10600)](https://github.com/selowx/EvoCompanion/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3BD671.svg)](LICENSE)
-[![Website](https://img.shields.io/badge/Docs-GitHub%20Pages-181C25.svg)](https://selowx.github.io/EvoCompanion/)
 
 A modular, low-latency Windows desktop companion application for **Assetto Corsa EVO** (.NET 10 / WPF), built around strict read-only telemetry safety, passive hardware integration, and focus-safe click-through HUD overlays.
-
-> **Project Website & Setup Guide:** [selowx.github.io/EvoCompanion](https://selowx.github.io/EvoCompanion/)
 
 ---
 
