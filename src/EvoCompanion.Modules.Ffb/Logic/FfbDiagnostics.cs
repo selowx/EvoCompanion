@@ -23,4 +23,5 @@ public sealed record FfbDiagnostics(
     float CurrentGainPct,
     GainRecommendation? Recommendation,
     string NudgerState,
-    bool CanRunCalibrationWizard = true);
+    bool CanRunCalibrationWizard = true,
+    long GatedLowLoad = 0);

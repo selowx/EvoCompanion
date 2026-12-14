@@ -71,4 +71,46 @@ public sealed class ClipMonitorTests
         Assert.Equal(5, gate.TotalRejected);
         Assert.Equal(1, gate.AcceptedCount);
     }
+
+    [Fact]
+    public void SampleGate_ActiveLoadGate_RejectsStraightLineLowLoadAndAcceptsCorneringOrLoadedFfb()
+    {
+        var gate = new SampleGate();
+        var settings = new FfbSettings { ActiveLoadGateEnabled = true, MinActiveLatG = 0.25f, MinActiveFfb = 0.12f };
+        var liveFrame = TelemetryFrame.Empty with { Status = GameStatus.Live, IsFresh = true, InPit = false };
+
+        var straightUnloaded = new HighRateSample(1.0, 1, FinalFf: 0.05f, LatG: 0.04f, LongG: 0.2f, VertG: 0f, SpeedKmh: 220f, Brake: 0f);
+        Assert.Equal(SampleGateReason.LowLoad, gate.Evaluate(liveFrame, in straightUnloaded, settings));
+        Assert.Equal(1, gate.LowLoadCount);
+
+        var loadedCorner = straightUnloaded with { Timestamp = 1.01, Sequence = 2, LatG = 0.45f, FinalFf = 0.08f };
+        Assert.Equal(SampleGateReason.Accepted, gate.Evaluate(liveFrame, in loadedCorner, settings));
+
+        var loadedFfb = straightUnloaded with { Timestamp = 1.02, Sequence = 3, LatG = 0.05f, FinalFf = 0.20f };
+        Assert.Equal(SampleGateReason.Accepted, gate.Evaluate(liveFrame, in loadedFfb, settings));
+    }
+
+    [Fact]
+    public void ClipMonitor_StationaryPitTime_DoesNotDiluteSessionClipFraction()
+    {
+        var mon = new ClipMonitor();
+        mon.Configure(ffbScale: 1.0f, clipThreshold: 0.95f);
+
+        // 10 driving samples at 100 km/h: 2 clipped -> 20%
+        for (var i = 0; i < 10; i++)
+        {
+            var s = new HighRateSample(i * 0.01, i + 1, i is 0 or 5 ? 0.98f : 0.40f, 0f, 0f, 0f, SpeedKmh: 100f, Brake: 0f);
+            mon.OnSample(in s);
+        }
+
+        // 100 stationary samples at 0 km/h -> live Instant responds, but Session clip % stays 20%
+        for (var i = 0; i < 100; i++)
+        {
+            var s = new HighRateSample(0.20 + i * 0.01, 20 + i, 0.15f, 0f, 0f, 0f, SpeedKmh: 0f, Brake: 0f);
+            mon.OnSample(in s);
+        }
+
+        Assert.Equal(0.20f, mon.ClipFracSession, 4);
+        Assert.Equal(0.15f, mon.Instant, 4);
+    }
 }

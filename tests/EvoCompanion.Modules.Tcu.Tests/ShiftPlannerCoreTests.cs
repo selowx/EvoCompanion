@@ -281,4 +281,256 @@ public sealed class ShiftPlannerCoreTests
 
         Assert.True(shiftCount <= 1, $"Expected <= 1 shift on boundary oscillation, got {shiftCount}.");
     }
+
+    [Fact]
+    public void Evaluate_NativeRpmLimiterFlag_FiresFastLimiterGuardEvenBelowMaxRpmRatio()
+    {
+        var settings = new TcuSettings { Mode = TcuMode.Sport };
+        var profile = settings.GetProfile(TcuMode.Sport);
+        var curves = new ShiftCurves(profile.UpshiftRpmRatio, profile.DownshiftRpmRatio);
+        var learner = CreateMockCarLearner();
+        var conditioner = new SignalConditioner();
+        var planner = new ShiftPlanner();
+
+        // Soft rev-cut at r = 0.92 with native AC EVO RpmLimiterActive = true
+        ShiftDecision decision = ShiftDecision.None();
+        double? firedAt = null;
+        for (var i = 0; i < 12; i++)
+        {
+            var t = i * 0.01;
+            var f = new TelemetryFrame
+            {
+                Timestamp = t,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                Gear = 2,
+                SpeedKmh = 100f,
+                Rpm = 6900f,
+                MaxRpm = 7500f,
+                Throttle = 1.0f,
+                RpmLimiterActive = true
+            };
+            var sig = conditioner.Update(in f, t, 0.01);
+            decision = planner.Evaluate(new PlannerInput
+            {
+                Time = t,
+                Dt = 0.01,
+                Frame = f,
+                Signals = sig,
+                Settings = settings,
+                Profile = profile,
+                Curves = curves,
+                Learner = learner,
+                Holds = TcuHoldFlags.Cornering,
+                LastShiftTime = -10.0,
+                LastUpshiftTime = -10.0,
+                MaxGear = 6
+            });
+            if (decision.Kind == ShiftDecisionKind.Up)
+            {
+                firedAt = t;
+                break;
+            }
+        }
+
+        Assert.Equal(ShiftDecisionReason.LimiterGuard, decision.Reason);
+        Assert.NotNull(firedAt);
+        Assert.InRange(firedAt.Value, 0.04, 0.07);
+    }
+
+    [Fact]
+    public void Evaluate_Kickdown_BlockedDuringSlipAndCappedToOneGearWhileCornering()
+    {
+        var settings = new TcuSettings { Mode = TcuMode.Track };
+        var profile = settings.GetProfile(TcuMode.Track);
+        var curves = new ShiftCurves(profile.UpshiftRpmRatio, profile.DownshiftRpmRatio);
+        var learner = CreateMockCarLearner();
+        var planner = new ShiftPlanner();
+
+        var frame = new TelemetryFrame
+        {
+            Timestamp = 1.0,
+            Status = GameStatus.Live,
+            IsFresh = true,
+            Gear = 6,
+            SpeedKmh = 95f,
+            Rpm = 95f * 25.71f,
+            MaxRpm = 7500f,
+            Throttle = 1.0f
+        };
+
+        var cornerSignals = new ConditionedSignals(
+            Load: 0.9f,
+            Load010Ago: 0.3f,
+            ThrottleDot: 7f,
+            Throttle010Ago: 0.3f,
+            RpmDot: 0f,
+            Cornering: true,
+            Braking: false,
+            SteerAbsDeg: 40f);
+
+        // During wheelspin -> kickdown completely inhibited
+        var slipDecision = planner.Evaluate(new PlannerInput
+        {
+            Time = 1.0,
+            Dt = 0.01,
+            Frame = frame,
+            Signals = cornerSignals with { Cornering = false },
+            Settings = settings,
+            Profile = profile,
+            Curves = curves,
+            Learner = learner,
+            SlipActive = true,
+            KickdownSteps = 3,
+            LastShiftTime = -10.0,
+            LastUpshiftTime = -10.0,
+            MaxGear = 6
+        });
+        Assert.NotEqual(ShiftDecisionReason.Kickdown, slipDecision.Reason);
+
+        // Mid-corner without slip -> multi-gear kickdown capped to 1 gear
+        var cornerDecision = planner.Evaluate(new PlannerInput
+        {
+            Time = 1.0,
+            Dt = 0.01,
+            Frame = frame,
+            Signals = cornerSignals,
+            Settings = settings,
+            Profile = profile,
+            Curves = curves,
+            Learner = learner,
+            SlipActive = false,
+            KickdownSteps = 3,
+            LastShiftTime = -10.0,
+            LastUpshiftTime = -10.0,
+            MaxGear = 6
+        });
+        Assert.Equal(ShiftDecisionKind.Down, cornerDecision.Kind);
+        Assert.Equal(ShiftDecisionReason.Kickdown, cornerDecision.Reason);
+        Assert.Equal(1, cornerDecision.Steps);
+    }
+
+    [Fact]
+    public void Evaluate_RoadGradePitch_DelaysUphillUpshiftAndTriggersDownhillEngineBraking()
+    {
+        var settings = new TcuSettings { Mode = TcuMode.Comfort, GradeCompensationEnabled = true };
+        var profile = settings.GetProfile(TcuMode.Comfort);
+        var curves = new ShiftCurves(profile.UpshiftRpmRatio, profile.DownshiftRpmRatio);
+        var learner = CreateMockCarLearner();
+        var plannerFlat = new ShiftPlanner();
+        var plannerHill = new ShiftPlanner();
+
+        var sigCruise = new ConditionedSignals(
+            Load: 0.30f,
+            Load010Ago: 0.30f,
+            ThrottleDot: 0f,
+            Throttle010Ago: 0.30f,
+            RpmDot: 0f,
+            Cornering: false,
+            Braking: false,
+            SteerAbsDeg: 0f);
+
+        // U(0.30) in Comfort is ~0.384. Place r = 0.405 (just above flat U, below uphill-biased U ~ 0.431)
+        var baseFrame = new TelemetryFrame
+        {
+            Status = GameStatus.Live,
+            IsFresh = true,
+            Gear = 3,
+            SpeedKmh = 60.5f,
+            Rpm = 60.5f * 50.16f, // r = 0.4046
+            MaxRpm = 7500f,
+            Throttle = 0.30f,
+            LongG = 0.0f
+        };
+
+        var flatUpshifted = false;
+        var uphillUpshifted = false;
+        for (var i = 0; i < 40; i++)
+        {
+            var t = i * 0.01;
+            var decFlat = plannerFlat.Evaluate(new PlannerInput
+            {
+                Time = t,
+                Dt = 0.01,
+                Frame = baseFrame with { Timestamp = t, PitchRad = 0.0f },
+                Signals = sigCruise,
+                Settings = settings,
+                Profile = profile,
+                Curves = curves,
+                Learner = learner,
+                LastShiftTime = -10.0,
+                LastUpshiftTime = -10.0,
+                MaxGear = 6
+            });
+            if (decFlat.Kind == ShiftDecisionKind.Up)
+            {
+                flatUpshifted = true;
+            }
+
+            // 12% uphill climb (~0.12 rad nose-up)
+            var decHill = plannerHill.Evaluate(new PlannerInput
+            {
+                Time = t,
+                Dt = 0.01,
+                Frame = baseFrame with { Timestamp = t, PitchRad = 0.12f },
+                Signals = sigCruise,
+                Settings = settings,
+                Profile = profile,
+                Curves = curves,
+                Learner = learner,
+                LastShiftTime = -10.0,
+                LastUpshiftTime = -10.0,
+                MaxGear = 6
+            });
+            if (decHill.Kind == ShiftDecisionKind.Up)
+            {
+                uphillUpshifted = true;
+            }
+        }
+
+        Assert.True(flatUpshifted, "Expected flat road to upshift at r=0.405.");
+        Assert.False(uphillUpshifted, "Expected steep uphill pitch to hold gear and prevent lugging.");
+        Assert.True(plannerHill.LastUpThreshold > plannerFlat.LastUpThreshold + 0.03f);
+
+        // Steep downhill coasting (-12% grade, throttle = 0): raises downshift threshold for engine braking
+        var plannerDownhill = new ShiftPlanner();
+        var sigCoast = sigCruise with { Load = 0.0f, Load010Ago = 0.0f, Throttle010Ago = 0.0f };
+        var downhillDownshifted = false;
+        for (var i = 0; i < 50; i++)
+        {
+            var t = i * 0.01;
+            // Gear 4 at 42 km/h: r = 42*39.19/7500 = 0.219 (above flat D(0)=0.18, below downhill-biased D ~ 0.235)
+            var fDown = baseFrame with
+            {
+                Timestamp = t,
+                Gear = 4,
+                SpeedKmh = 42f,
+                Rpm = 42f * 39.19f,
+                Throttle = 0.0f,
+                LongG = 0.0f,
+                PitchRad = -0.12f
+            };
+            var dec = plannerDownhill.Evaluate(new PlannerInput
+            {
+                Time = t,
+                Dt = 0.01,
+                Frame = fDown,
+                Signals = sigCoast,
+                Settings = settings,
+                Profile = profile,
+                Curves = curves,
+                Learner = learner,
+                LastShiftTime = -10.0,
+                LastUpshiftTime = -10.0,
+                MaxGear = 6
+            });
+            if (dec.Kind == ShiftDecisionKind.Down)
+            {
+                downhillDownshifted = true;
+                break;
+            }
+        }
+
+        Assert.True(downhillDownshifted, "Expected steep downhill coasting to downshift earlier for engine braking.");
+    }
 }

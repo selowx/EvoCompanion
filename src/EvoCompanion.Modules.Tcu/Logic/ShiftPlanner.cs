@@ -3,16 +3,27 @@ namespace EvoCompanion.Modules.Tcu.Logic;
 public sealed class ShiftPlanner
 {
     private const double LimiterHoldSeconds = 0.15;
+    private const double NativeLimiterHoldSeconds = 0.05;
+    private const double ManualLimiterHoldSeconds = 0.10;
+    private const double ManualAntiLugHoldSeconds = 0.35;
+    private const float ManualLimiterRatioThreshold = 0.975f;
+    private const float ManualAntiLugRatioFloor = 0.17f;
+    private const float ManualAntiLugMinRpm = 1150f;
+    private const float LaunchGearHUpCap = 0.025f;
+    private const float CruiseMinProjectedRpmRatio = 0.19f;
     private const double LimiterMinCooldown = 0.20;
     private const double LowSpeedMinCooldown = 0.20;
     private const double KickdownMinCooldown = 0.15;
     private const float BrakingMinDecelLongG = -0.15f;
     private const float StandingStartMaxSpeedKmh = 3.0f;
     private const float SafetyMinBrake = 0.20f;
+    private const float GradeDeadband = 0.035f;
 
     private double _limiterDwell;
     private double _upDwell;
     private double _downDwell;
+    private double _manualLimiterDwell;
+    private double _manualLugDwell;
 
     public float LastR { get; private set; }
     public float LastREff { get; private set; }
@@ -40,6 +51,39 @@ public sealed class ShiftPlanner
         var load = input.Signals.Load;
         var uL = input.Curves.EvaluateUp(load);
         var dL = input.Curves.EvaluateDown(load);
+
+        // Road-grade shift bias (uphill lug prevention + downhill coast engine braking),
+        // compensated for suspension squat/dive during acceleration/braking.
+        if (input.Settings.GradeCompensationEnabled && frame.PitchRad is { } pitchRad && float.IsFinite(pitchRad))
+        {
+            var rawGrade = Math.Clamp(MathF.Sin(pitchRad), -0.25f, 0.25f);
+            var squatComp = Math.Clamp(frame.LongG * 0.025f, -0.04f, 0.04f);
+            var grade = rawGrade - squatComp;
+
+            if (grade > GradeDeadband)
+            {
+                var bias = Math.Clamp((grade - GradeDeadband) * 0.55f, 0f, 0.08f);
+                uL = Math.Min(uL + bias, input.Settings.ROverRev);
+                dL = Math.Min(dL + bias, Math.Max(0.05f, uL - ShiftCurves.MinGap));
+            }
+            else if (grade < -GradeDeadband && frame.Throttle < 0.08f)
+            {
+                var bias = Math.Clamp((-grade - GradeDeadband) * 0.65f, 0f, 0.10f);
+                uL = Math.Min(uL + bias, input.Settings.ROverRev);
+                dL = Math.Min(dL + bias, Math.Max(0.05f, uL - ShiftCurves.MinGap));
+            }
+        }
+
+        // Sustained highway cruise bias (Comfort / light Sport, never Track or uphill)
+        if (input.IsCruising)
+        {
+            var cruiseBias = CruiseDetector.GetUpshiftBias(input.EffectiveMode, true);
+            if (cruiseBias < 0f)
+            {
+                uL = Math.Max(dL + ShiftCurves.MinGap * 0.5f, uL + cruiseBias);
+            }
+        }
+
         var rho = input.Settings.FallbackRatioStep;
 
         var rProjUp = g >= 1
@@ -77,16 +121,17 @@ public sealed class ShiftPlanner
         }
 
         // Rule 2: Limiter guard (overrides all holds except drift-hold)
-        // At full throttle (>= 0.90), guard slightly earlier (0.96) to prevent rev-limiter fuel-cut bounce
-        // on cars whose limiter triggers slightly below reported static MaxRpm, with hysteresis against bounce dips.
+        // Prefer exact native ECU rev-limiter flag when exposed by AC EVO, with RPM-ratio fallback.
         var limiterThreshold = frame.Throttle >= 0.90f
             ? Math.Min(input.Settings.RLimiter, 0.96f)
             : input.Settings.RLimiter;
+        var atLimiter = frame.RpmLimiterActive || r >= limiterThreshold;
+        var requiredLimiterDwell = frame.RpmLimiterActive ? NativeLimiterHoldSeconds : LimiterHoldSeconds;
 
-        if (g >= 1 && g < input.MaxGear && !input.DriftHold && r >= limiterThreshold)
+        if (g >= 1 && g < input.MaxGear && !input.DriftHold && atLimiter)
         {
             _limiterDwell += dt;
-            if (_limiterDwell >= LimiterHoldSeconds && sinceLastShift >= LimiterMinCooldown)
+            if (_limiterDwell >= requiredLimiterDwell && sinceLastShift >= LimiterMinCooldown)
             {
                 ResetDwells();
                 return new ShiftDecision(ShiftDecisionKind.Up, 1, ShiftDecisionReason.LimiterGuard);
@@ -109,10 +154,15 @@ public sealed class ShiftPlanner
             return new ShiftDecision(ShiftDecisionKind.Down, 1, ShiftDecisionReason.LowSpeedStop);
         }
 
-        // Rule 4: Kickdown (bypasses dwell and lockDownAfterUp)
-        if (input.KickdownSteps > 0 && g > 1 && !input.DriftHold && sinceLastShift >= KickdownMinCooldown)
+        // Rule 4: Kickdown (bypasses dwell and lockDownAfterUp; inhibited on slip, capped to 1 gear mid-corner)
+        if (input.KickdownSteps > 0 &&
+            g > 1 &&
+            !input.DriftHold &&
+            !input.SlipActive &&
+            sinceLastShift >= KickdownMinCooldown)
         {
-            var clampedSteps = Math.Min(input.KickdownSteps, g - 1);
+            var maxAllowedSteps = input.Signals.Cornering ? 1 : input.KickdownSteps;
+            var clampedSteps = Math.Min(maxAllowedSteps, g - 1);
             ResetDwells();
             return new ShiftDecision(ShiftDecisionKind.Down, clampedSteps, ShiftDecisionReason.Kickdown);
         }
@@ -124,7 +174,7 @@ public sealed class ShiftPlanner
             !input.DriftHold &&
             sinceLastShift >= input.Settings.CooldownBrake)
         {
-            var maxBrakeR = Math.Min(input.Profile.RBrake, input.Settings.ROverRev);
+            var maxBrakeR = input.Profile.EffectiveRBrake(input.Settings.ROverRev);
             if (rProjDn <= maxBrakeR)
             {
                 var absOrLock = frame.AbsActive || input.RearLocking;
@@ -138,11 +188,18 @@ public sealed class ShiftPlanner
         }
 
         // Rule 6: Normal upshift
+        // 1st gear on 8/9-speed cars has a deeper launch ratio step (0.60..0.67); relax HUp in 1st
+        // so Comfort mode shifts cleanly out of 1st instead of revving excessively at light throttle.
+        var effectiveHUp = g == 1 ? Math.Min(input.Settings.HUp, LaunchGearHUpCap) : input.Settings.HUp;
+        var minProjAfterUp = input.IsCruising
+            ? Math.Max(dL + effectiveHUp, CruiseMinProjectedRpmRatio)
+            : dL + effectiveHUp;
+
         var canUpshift =
             g >= 1 &&
             g < input.MaxGear &&
             rEff >= uL &&
-            rProjUp >= dL + input.Settings.HUp &&
+            rProjUp >= minProjAfterUp &&
             !input.Signals.Braking &&
             input.Holds == TcuHoldFlags.None &&
             sinceLastShift >= input.Profile.CooldownUp;
@@ -150,7 +207,7 @@ public sealed class ShiftPlanner
         if (canUpshift)
         {
             _upDwell += dt;
-            if (_upDwell >= input.Profile.DwellUp)
+            if (_upDwell >= input.Profile.EffectiveDwellUp)
             {
                 ResetDwells();
                 return new ShiftDecision(ShiftDecisionKind.Up, 1, ShiftDecisionReason.Upshift);
@@ -164,10 +221,12 @@ public sealed class ShiftPlanner
         // Rule 7: Normal downshift
         var downThreshold = input.Signals.Cornering ? dL - 0.05f : dL;
         var maxAllowedAfterDown = Math.Min(uL - input.Settings.HDn, input.Settings.ROverRev);
+        var normalStallGuard = r < input.Curves.EvaluateDown(0f);
 
         var canDownshift =
             g > 1 &&
             !input.DriftHold &&
+            (!input.RearLocking || normalStallGuard) &&
             r <= downThreshold &&
             rProjDn <= maxAllowedAfterDown &&
             sinceLastShift >= input.Profile.CooldownDown &&
@@ -176,7 +235,7 @@ public sealed class ShiftPlanner
         if (canDownshift)
         {
             _downDwell += dt;
-            if (_downDwell >= input.Profile.DwellDown)
+            if (_downDwell >= input.Profile.EffectiveDwellDown)
             {
                 ResetDwells();
                 return new ShiftDecision(ShiftDecisionKind.Down, 1, ShiftDecisionReason.Downshift);
@@ -185,6 +244,110 @@ public sealed class ShiftPlanner
         else
         {
             _downDwell = 0.0;
+        }
+
+        return ShiftDecision.None();
+    }
+
+    /// <summary>
+    /// Engine protection during temporary paddle override (ManualTemp):
+    /// 1) Auto-upshift on native rev limiter or >= 97.5% RPM (unless DriftMode hold is active).
+    /// 2) Any-speed engine-scaled anti-lug + low-speed anti-stall downshift.
+    /// Does not interrupt or reset the ManualTemp timer.
+    /// </summary>
+    public ShiftDecision EvaluateManualTempProtection(in PlannerInput input)
+    {
+        if (input.ExecutorBusy)
+        {
+            ResetManualDwells();
+            return ShiftDecision.None(ShiftDecisionReason.PendingShift);
+        }
+
+        var frame = input.Frame;
+        var g = frame.Gear;
+        if (g < 1)
+        {
+            ResetManualDwells();
+            return ShiftDecision.None();
+        }
+
+        var dt = Math.Max(0.0, input.Dt);
+        var sinceLastShift = input.Time - input.LastShiftTime;
+        var maxRpm = frame.MaxRpm;
+        var r = maxRpm > 1f ? frame.Rpm / maxRpm : 0f;
+
+        // 1. Redline upshift protection in ManualTemp
+        if (input.Settings.ManualTempLimiterProtection &&
+            g < input.MaxGear &&
+            !input.DriftHold)
+        {
+            var atLimiter = frame.RpmLimiterActive || r >= ManualLimiterRatioThreshold;
+            var requiredDwell = frame.RpmLimiterActive ? NativeLimiterHoldSeconds : ManualLimiterHoldSeconds;
+            if (atLimiter)
+            {
+                _manualLimiterDwell += dt;
+                if (_manualLimiterDwell >= requiredDwell && sinceLastShift >= LimiterMinCooldown)
+                {
+                    ResetManualDwells();
+                    return new ShiftDecision(ShiftDecisionKind.Up, 1, ShiftDecisionReason.ManualLimiterGuard);
+                }
+            }
+            else if (r >= ManualLimiterRatioThreshold - 0.035f)
+            {
+                _manualLimiterDwell = Math.Max(0.0, _manualLimiterDwell - dt * 0.25);
+            }
+            else
+            {
+                _manualLimiterDwell = 0.0;
+            }
+        }
+        else
+        {
+            _manualLimiterDwell = 0.0;
+        }
+
+        // 2. Low-speed anti-stall and any-speed engine-scaled anti-lug downshift
+        var antiLugActive = input.Settings.ManualTempAntiLugEnabled || input.Settings.ManualAntiStallEnabled;
+        if (antiLugActive && g > 1 && sinceLastShift >= LowSpeedMinCooldown)
+        {
+            if (frame.SpeedKmh < input.Settings.VStopKmh)
+            {
+                ResetManualDwells();
+                return new ShiftDecision(ShiftDecisionKind.Down, 1, ShiftDecisionReason.LowSpeedStop);
+            }
+
+            var minSafeR = maxRpm > 1f
+                ? Math.Max(ManualAntiLugRatioFloor, ManualAntiLugMinRpm / maxRpm)
+                : ManualAntiLugRatioFloor;
+            var rProjDn = input.Learner.ProjectRpmRatio(
+                g,
+                g - 1,
+                frame.Rpm,
+                frame.SpeedKmh,
+                maxRpm,
+                input.Settings.FallbackRatioStep);
+
+            if (r > 0.01f &&
+                r < minSafeR &&
+                !input.DriftHold &&
+                !input.RearLocking &&
+                rProjDn <= input.Settings.ROverRev)
+            {
+                _manualLugDwell += dt;
+                if (_manualLugDwell >= ManualAntiLugHoldSeconds)
+                {
+                    ResetManualDwells();
+                    return new ShiftDecision(ShiftDecisionKind.Down, 1, ShiftDecisionReason.AntiLug);
+                }
+            }
+            else
+            {
+                _manualLugDwell = 0.0;
+            }
+        }
+        else
+        {
+            _manualLugDwell = 0.0;
         }
 
         return ShiftDecision.None();
@@ -227,6 +390,13 @@ public sealed class ShiftPlanner
         _limiterDwell = 0.0;
         _upDwell = 0.0;
         _downDwell = 0.0;
+        ResetManualDwells();
+    }
+
+    public void ResetManualDwells()
+    {
+        _manualLimiterDwell = 0.0;
+        _manualLugDwell = 0.0;
     }
 
     private ShiftDecision? EvaluateSelector(in PlannerInput input, int g, double sinceLastShift)

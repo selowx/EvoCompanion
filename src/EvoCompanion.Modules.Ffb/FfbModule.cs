@@ -24,6 +24,7 @@ public sealed class FfbModule : IModule
     private readonly AutoGainAdvisor _advisor = new();
     private readonly GainNudger _nudger = new();
     private readonly Action<double, float> _commitCallback;
+    private readonly Action<double, float> _hampelAcceptedCallback;
 
     private IModuleContext? _ctx;
     private FfbSettings _settings = new();
@@ -31,10 +32,12 @@ public sealed class FfbModule : IModule
     private double _lastHistogramSnapshotTime = double.NegativeInfinity;
     private float[] _cachedHistogram60 = new float[60];
     private long _gatedAfterDrivingStarted;
+    private float? _lastObservedGameGainPct;
 
     public FfbModule()
     {
         _commitCallback = OnCommittedCandidate;
+        _hampelAcceptedCallback = OnHampelAccepted;
     }
 
     public ModuleDescriptor Descriptor { get; } = new(
@@ -69,6 +72,7 @@ public sealed class FfbModule : IModule
 
     public void OnSessionChanged(SessionInfo session)
     {
+        _lastObservedGameGainPct = null;
         ResetStats();
         ReloadSettings(resetSessionGain: true);
     }
@@ -102,6 +106,32 @@ public sealed class FfbModule : IModule
         var frame = ctx.Frame;
         var isLiveFresh = frame.Status == GameStatus.Live && frame.IsFresh;
 
+        // Auto-sync live per-car FFB gain from AC EVO shared memory (car_ffb_mupliplier) when available
+        if (isLiveFresh &&
+            _settings.AutoSyncCarFfbGain &&
+            frame.CarFfbMultiplier is { } carFfbMult &&
+            _nudger.State != NudgerState.Nudging)
+        {
+            var liveGainPct = Math.Clamp(carFfbMult * 100.0f, _settings.GainMinPct, _settings.GainMaxPct);
+            if (!_lastObservedGameGainPct.HasValue)
+            {
+                _lastObservedGameGainPct = liveGainPct;
+                if (MathF.Abs(liveGainPct - _nudger.CurrentGainPct) >= 0.5f)
+                {
+                    _nudger.InitializeGain(liveGainPct);
+                }
+            }
+            else if (MathF.Abs(liveGainPct - _lastObservedGameGainPct.Value) >= 0.5f)
+            {
+                _lastObservedGameGainPct = liveGainPct;
+                if (MathF.Abs(liveGainPct - _nudger.CurrentGainPct) >= 0.5f)
+                {
+                    _nudger.SyncExternalGain(liveGainPct);
+                    ResetHistogramPipeline();
+                }
+            }
+        }
+
         for (var i = 0; i < ctx.HighRate.Count; i++)
         {
             var sample = ctx.HighRate[i];
@@ -113,7 +143,9 @@ public sealed class FfbModule : IModule
             var gateResult = _sampleGate.Evaluate(in frame, in sample, _settings);
             if (gateResult != SampleGateReason.Accepted)
             {
-                if (_histogram.SampleCount > 0)
+                // Straight-line low-load driving is normal clean driving, not rejected bad telemetry,
+                // so do not penalize Auto-Gain confidence for LowLoad samples.
+                if (_histogram.SampleCount > 0 && gateResult != SampleGateReason.LowLoad)
                 {
                     _gatedAfterDrivingStarted++;
                 }
@@ -204,22 +236,24 @@ public sealed class FfbModule : IModule
             _nudger.CurrentGainPct,
             _advisor.Latest,
             _nudger.State.ToString(),
-            CanRunCalibrationWizard: frame.Status != GameStatus.Live || frame.InPit));
+            CanRunCalibrationWizard: frame.Status != GameStatus.Live || frame.InPit,
+            GatedLowLoad: _sampleGate.LowLoadCount));
     }
 
     public void Stop()
     {
+        _lastObservedGameGainPct = null;
         ResetStats();
         _ctx = null;
     }
 
     private void OnCommittedCandidate(double timestamp, float amplitude)
     {
-        if (!_hampel.Process(timestamp, amplitude, _settings))
-        {
-            return;
-        }
+        _hampel.ProcessCentered(timestamp, amplitude, _settings, _hampelAcceptedCallback);
+    }
 
+    private void OnHampelAccepted(double timestamp, float amplitude)
+    {
         var dt = double.IsNegativeInfinity(_lastAcceptedSampleTime)
             ? 1.0 / 333.0
             : Math.Clamp(timestamp - _lastAcceptedSampleTime, 0.0, 0.25);

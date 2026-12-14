@@ -164,7 +164,13 @@ public static class AcEvoFrameMapper
             Indicators = indicators,
             PerformanceModeName = perfName,
             PerformanceModeIndex = perfIdx,
-            PerformanceModeMax = perfMax
+            PerformanceModeMax = perfMax,
+            RpmLimiterActive = graphics.IsRpmLimiterOn != 0,
+            GameAutoShifterOn = physics.AutoShifterOn != 0,
+            CarFfbMultiplier = float.IsFinite(graphics.CarFfbMultiplier) && graphics.CarFfbMultiplier > 0.05f
+                ? graphics.CarFfbMultiplier
+                : null,
+            PitchRad = float.IsFinite(physics.Pitch) ? physics.Pitch : null
         };
     }
 

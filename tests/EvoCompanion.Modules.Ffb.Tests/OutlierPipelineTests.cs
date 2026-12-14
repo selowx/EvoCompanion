@@ -192,4 +192,43 @@ public sealed class OutlierPipelineTests
         Assert.InRange(decayHist.Percentile(0.30), 0.19f, 0.21f);
         Assert.InRange(decayHist.Percentile(0.40), 0.79f, 0.81f);
     }
+
+    [Fact]
+    public void HampelFilter_Centered_PreservesFastCornerEntryRampAndRejectsIsolatedKerbSpikes()
+    {
+        var hampel = new HampelFilter();
+        var settings = new FfbSettings { HampelWindowSec = 0.25, HampelSigmaFactor = 5.0f, HampelMinDelta = 0.15f };
+        var accepted = new List<(double Time, float Amp)>();
+
+        // 0.00..0.49 s: steady 0.25 at 100 Hz; single 10 ms kerb spike (0.98) at t=0.25
+        for (var i = 0; i < 50; i++)
+        {
+            var t = i * 0.01;
+            var amp = i == 25 ? 0.98f : 0.25f;
+            hampel.ProcessCentered(t, amp, settings, (ts, a) => accepted.Add((ts, a)));
+        }
+
+        // 0.50..0.59 s: fast 100 ms corner turn-in ramp 0.25 -> 0.85
+        for (var i = 0; i < 10; i++)
+        {
+            var t = 0.50 + i * 0.01;
+            var amp = 0.25f + 0.60f * (i + 1) / 10.0f;
+            hampel.ProcessCentered(t, amp, settings, (ts, a) => accepted.Add((ts, a)));
+        }
+
+        // 0.60..1.10 s: sustained corner load at 0.85 (includes +0.125s lookahead flush)
+        for (var i = 0; i <= 50; i++)
+        {
+            var t = 0.60 + i * 0.01;
+            hampel.ProcessCentered(t, 0.85f, settings, (ts, a) => accepted.Add((ts, a)));
+        }
+
+        // Kerb spike at t=0.25 must be rejected
+        Assert.DoesNotContain(accepted, x => Math.Abs(x.Time - 0.25) < 1e-4);
+        Assert.Equal(1, hampel.SpikeRejectedCount);
+
+        // Fast corner entry ramp + plateau (0.50..0.90) must be preserved with zero false spike rejections!
+        var highLoadAccepted = accepted.Count(x => x.Time >= 0.55 && x.Time <= 0.90 && x.Amp >= 0.55f);
+        Assert.Equal(36, highLoadAccepted);
+    }
 }

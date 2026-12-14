@@ -40,18 +40,32 @@ public sealed class SignalConditioner
         var steerAbsDeg = frame.SteerDegrees.HasValue
             ? Math.Abs(frame.SteerDegrees.Value)
             : Math.Abs(frame.SteerNormalized) * 450f;
+        var steerNormAbs = Math.Abs(frame.SteerNormalized);
+        if (steerNormAbs < 1e-4f && frame.SteerDegrees.HasValue)
+        {
+            steerNormAbs = Math.Min(1.0f, Math.Abs(frame.SteerDegrees.Value) / 450f);
+        }
+
         var latGAbs = Math.Abs(frame.LatG);
 
+        // Primary cornering hold is lateral G; steering-angle predictive lead scales with steering lock and speed
+        // so gentle low-speed bends on 900 deg road cars do not hold gears prematurely.
         if (!_cornering)
         {
-            if (frame.SpeedKmh > 30f && (latGAbs >= 0.35f || steerAbsDeg >= 25f))
+            var steerPredictiveEnter =
+                (steerNormAbs >= 0.08f && frame.SpeedKmh > 55f) ||
+                steerNormAbs >= 0.14f;
+            if (frame.SpeedKmh > 30f && (latGAbs >= 0.35f || steerPredictiveEnter))
             {
                 _cornering = true;
             }
         }
         else
         {
-            if (frame.SpeedKmh <= 30f || (latGAbs < 0.25f && steerAbsDeg < 18f))
+            var steerPredictiveStillActive =
+                (steerNormAbs >= 0.055f && frame.SpeedKmh > 55f) ||
+                steerNormAbs >= 0.10f;
+            if (frame.SpeedKmh <= 30f || (latGAbs < 0.25f && !steerPredictiveStillActive))
             {
                 _cornering = false;
             }

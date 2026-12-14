@@ -22,12 +22,18 @@ public sealed record TcuSettings
     public double InterPulse { get; init; } = 0.06;
 
     // Override & H-shifter modes (TCU.md §10, §11)
+    public CarTcuPolicy CarPolicy { get; init; } = CarTcuPolicy.AutoDetect;
     public double ManualTimeoutSeconds { get; init; } = 8.0;
     public double PaddleHoldToAutoSeconds { get; init; } = 1.5;
     public bool ManualAntiStallEnabled { get; init; } = true;
+    public bool ManualTempLimiterProtection { get; init; } = true;
+    public bool ManualTempAntiLugEnabled { get; init; } = true;
+    public bool ManualLockedAntiStallEnabled { get; init; }
     public bool SyncWithGameDriveMode { get; init; } = true;
+    public bool ReverseGameDriveModeOrder { get; init; }
     public bool AdaptiveModeEnabled { get; init; }
     public double AdaptiveRelaxSeconds { get; init; } = 15.0;
+    public bool CruiseDetectionEnabled { get; init; } = true;
     public bool BothPaddlesCycleMode { get; init; }
     public bool SuspendInPit { get; init; } = true;
     public HShifterMode HShifterMode { get; init; } = HShifterMode.Off;
@@ -44,6 +50,7 @@ public sealed record TcuSettings
     public float FallbackRatioStep { get; init; } = 0.78f;
     public float SlipThreshold { get; init; } = 0.15f;
     public bool DriftMode { get; init; }
+    public bool GradeCompensationEnabled { get; init; } = true;
 
     // Per-car persisted learned ratios (gear -> K_g in rpm / kmh)
     public Dictionary<int, float> LearnedRatios { get; init; } = new();

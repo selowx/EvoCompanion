@@ -32,12 +32,14 @@ public sealed class SlipDetector
             ratioExcess = expectedRpm > 1f ? (frame.Rpm / expectedRpm) - 1.0f : 0f;
         }
 
-        var drivenWheelSlip = Math.Max(Math.Abs(frame.WheelSlip.RL), Math.Abs(frame.WheelSlip.RR));
+        var maxWheelSlip = MaxWheelSlip(frame.WheelSlip);
+        var tcSlip = frame.TcActive && frame.Throttle >= 0.25f;
         var rpmSpike = signals.RpmDot > RpmDotSpikeThreshold && frame.SpeedKmh > 10f;
 
         var triggered =
             (hasValidRatio && ratioExcess > RatioEnterThreshold) ||
-            drivenWheelSlip > settings.SlipThreshold ||
+            maxWheelSlip > settings.SlipThreshold ||
+            tcSlip ||
             rpmSpike;
 
         if (triggered)
@@ -49,7 +51,8 @@ public sealed class SlipDetector
         {
             var isCalm =
                 (!hasValidRatio || ratioExcess < RatioReleaseThreshold) &&
-                drivenWheelSlip <= settings.SlipThreshold &&
+                maxWheelSlip <= settings.SlipThreshold &&
+                !tcSlip &&
                 !rpmSpike;
 
             if (isCalm)
@@ -73,8 +76,14 @@ public sealed class SlipDetector
 
     public static bool IsRearLocking(in TelemetryFrame frame, TcuSettings settings)
     {
-        return frame.Brake >= 0.10f &&
-            Math.Max(Math.Abs(frame.WheelSlip.RL), Math.Abs(frame.WheelSlip.RR)) > settings.SlipThreshold;
+        return frame.Brake >= 0.10f && MaxWheelSlip(frame.WheelSlip) > settings.SlipThreshold;
+    }
+
+    private static float MaxWheelSlip(WheelQuad<float> slip)
+    {
+        var front = Math.Max(Math.Abs(slip.FL), Math.Abs(slip.FR));
+        var rear = Math.Max(Math.Abs(slip.RL), Math.Abs(slip.RR));
+        return Math.Max(front, rear);
     }
 
     public void Reset()

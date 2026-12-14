@@ -24,4 +24,6 @@ public readonly struct PlannerInput
     public int KickdownSteps { get; init; }
     public TcuSelector Selector { get; init; }
     public bool RearLocking { get; init; }
+    public bool IsCruising { get; init; }
+    public TcuMode EffectiveMode { get; init; }
 }

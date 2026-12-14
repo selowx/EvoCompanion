@@ -65,16 +65,21 @@ public sealed class ClipMonitor : IFfbHelper
             _peakHold = decayed;
         }
 
-        // Clipping fractions (5 s window + session)
-        var clipped = a >= _clipThreshold;
-        _sessionTotal++;
-        if (clipped)
+        // Clipping fractions (5 s window + session): gate on moving speed (>= 5 km/h) so stationary pit time
+        // does not dilute session clip percentages, while Instant and PeakHold remain live at all speeds.
+        if (float.IsFinite(sample.SpeedKmh) && sample.SpeedKmh >= 5.0f)
         {
-            _sessionClipped++;
-            _windowClippedCount++;
+            var clipped = a >= _clipThreshold;
+            _sessionTotal++;
+            if (clipped)
+            {
+                _sessionClipped++;
+                _windowClippedCount++;
+            }
+
+            _clipWindow.Enqueue((t, clipped));
         }
 
-        _clipWindow.Enqueue((t, clipped));
         EvictClipWindow(t);
     }
 

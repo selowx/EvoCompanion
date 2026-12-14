@@ -12,6 +12,9 @@ public sealed record FfbSettings
 
     // Outlier filtering pipeline
     public float MinSpeedKmh { get; init; } = 20.0f;
+    public bool ActiveLoadGateEnabled { get; init; } = true;
+    public float MinActiveLatG { get; init; } = 0.25f;
+    public float MinActiveFfb { get; init; } = 0.12f;
     public float ImpactHorizontalGThreshold { get; init; } = 3.5f;
     public float ImpactJerkThreshold { get; init; } = 40.0f;
     public float ImpactVertDeltaGThreshold { get; init; } = 2.5f;
@@ -42,6 +45,7 @@ public sealed record FfbSettings
     public int NudgePulseMs { get; init; } = 50;
 
     // Per-car profile state (§6)
+    public bool AutoSyncCarFfbGain { get; init; } = true;
     public float CurrentGainPct { get; init; } = 100.0f;
     public float? RecommendedGainPct { get; init; }
     public float? LastP99 { get; init; }
@@ -59,6 +63,8 @@ public sealed record FfbSettings
             ClipThreshold = Math.Clamp(ClipThreshold, 0.50f, 1.00f),
             VertGBaseline = Math.Clamp(VertGBaseline, -2.0f, 2.0f),
             MinSpeedKmh = Math.Clamp(MinSpeedKmh, 0.0f, 150.0f),
+            MinActiveLatG = Math.Clamp(MinActiveLatG, 0.0f, 2.0f),
+            MinActiveFfb = Math.Clamp(MinActiveFfb, 0.0f, 0.50f),
             ImpactHorizontalGThreshold = Math.Clamp(ImpactHorizontalGThreshold, 1.0f, 15.0f),
             ImpactJerkThreshold = Math.Clamp(ImpactJerkThreshold, 5.0f, 200.0f),
             ImpactVertDeltaGThreshold = Math.Clamp(ImpactVertDeltaGThreshold, 0.5f, 10.0f),

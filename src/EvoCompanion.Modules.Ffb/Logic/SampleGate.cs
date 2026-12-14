@@ -10,8 +10,9 @@ public sealed class SampleGate
     public long InPitCount { get; private set; }
     public long LowSpeedCount { get; private set; }
     public long InvalidValueCount { get; private set; }
+    public long LowLoadCount { get; private set; }
 
-    public long TotalRejected => NotLiveCount + StaleCount + InPitCount + LowSpeedCount + InvalidValueCount;
+    public long TotalRejected => NotLiveCount + StaleCount + InPitCount + LowSpeedCount + InvalidValueCount + LowLoadCount;
 
     public SampleGateReason Evaluate(in TelemetryFrame frame, in HighRateSample sample, FfbSettings settings)
     {
@@ -45,6 +46,14 @@ public sealed class SampleGate
             return SampleGateReason.InvalidValue;
         }
 
+        if (settings.ActiveLoadGateEnabled &&
+            MathF.Abs(sample.LatG) < settings.MinActiveLatG &&
+            MathF.Abs(sample.FinalFf) * settings.FfbScale < settings.MinActiveFfb)
+        {
+            LowLoadCount++;
+            return SampleGateReason.LowLoad;
+        }
+
         AcceptedCount++;
         return SampleGateReason.Accepted;
     }
@@ -57,5 +66,6 @@ public sealed class SampleGate
         InPitCount = 0;
         LowSpeedCount = 0;
         InvalidValueCount = 0;
+        LowLoadCount = 0;
     }
 }

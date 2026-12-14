@@ -18,6 +18,7 @@ public sealed partial class FfbViewModel : ObservableObject
     private static readonly HashSet<string> AutoSaveProperties = new(StringComparer.Ordinal)
     {
         nameof(FfbScale), nameof(SignalIsPostGain), nameof(ClipThreshold), nameof(VertGBaseline),
+        nameof(ActiveLoadGateEnabled), nameof(AutoSyncCarFfbGain),
         nameof(CurrentGainPct), nameof(NudgerEnabled), nameof(StraightLineNudgeEnabled),
         nameof(StepPctPerPress), nameof(GainMinPct), nameof(GainMaxPct), nameof(Notes)
     };
@@ -52,6 +53,8 @@ public sealed partial class FfbViewModel : ObservableObject
     [ObservableProperty] private bool _signalIsPostGain = true;
     [ObservableProperty] private float _clipThreshold = 0.95f;
     [ObservableProperty] private float _vertGBaseline;
+    [ObservableProperty] private bool _activeLoadGateEnabled = true;
+    [ObservableProperty] private bool _autoSyncCarFfbGain = true;
     [ObservableProperty] private float _currentGainPct = 100.0f;
     [ObservableProperty] private bool _nudgerEnabled;
     [ObservableProperty] private bool _straightLineNudgeEnabled;
@@ -167,6 +170,8 @@ public sealed partial class FfbViewModel : ObservableObject
             SignalIsPostGain = s.SignalIsPostGain;
             ClipThreshold = s.ClipThreshold;
             VertGBaseline = s.VertGBaseline;
+            ActiveLoadGateEnabled = s.ActiveLoadGateEnabled;
+            AutoSyncCarFfbGain = s.AutoSyncCarFfbGain;
             CurrentGainPct = s.CurrentGainPct;
             NudgerEnabled = s.NudgerEnabled;
             StraightLineNudgeEnabled = s.StraightLineNudgeEnabled;
@@ -190,6 +195,8 @@ public sealed partial class FfbViewModel : ObservableObject
             SignalIsPostGain = SignalIsPostGain,
             ClipThreshold = ClipThreshold,
             VertGBaseline = VertGBaseline,
+            ActiveLoadGateEnabled = ActiveLoadGateEnabled,
+            AutoSyncCarFfbGain = AutoSyncCarFfbGain,
             CurrentGainPct = CurrentGainPct,
             NudgerEnabled = NudgerEnabled,
             StraightLineNudgeEnabled = StraightLineNudgeEnabled,
@@ -233,7 +240,7 @@ public sealed partial class FfbViewModel : ObservableObject
             $"Accepted: {diag.AcceptedSeconds:F1} s ({diag.AcceptedSamples} samples)");
         RejectedText = string.Create(
             CultureInfo.InvariantCulture,
-            $"Gated: {diag.RejectedGated} (NotLive={diag.GatedNotLive}, Stale={diag.GatedStale}, Pit={diag.GatedInPit}, Slow={diag.GatedLowSpeed}) | Impact: {diag.RejectedImpact} ({diag.ImpactCount} events) | Spike: {diag.RejectedSpike}");
+            $"Gated: {diag.RejectedGated} (NotLive={diag.GatedNotLive}, Stale={diag.GatedStale}, Pit={diag.GatedInPit}, Slow={diag.GatedLowSpeed}, Straight={diag.GatedLowLoad}) | Impact: {diag.RejectedImpact} ({diag.ImpactCount} events) | Spike: {diag.RejectedSpike}");
         NudgerStateText = diag.NudgerState;
         IsWizardAllowed = diag.CanRunCalibrationWizard;
         WizardAvailabilityMessage = diag.CanRunCalibrationWizard

@@ -100,6 +100,40 @@ public sealed class AcEvoFrameMapperTests
         Assert.Equal(6, session.MaxGear);
     }
 
+    [Fact]
+    public unsafe void MapFrame_MapsNativeLimiterAutoShifterCarFfbMultiplierAndPitch()
+    {
+        var phys = new AcEvoPhysics
+        {
+            PacketId = 20,
+            Gear = 3,
+            Rpms = 6800,
+            CurrentMaxRpm = 7000,
+            SpeedKmh = 95f,
+            Pitch = 0.085f,
+            AutoShifterOn = 1
+        };
+
+        var gfx = new AcEvoGraphics
+        {
+            Status = AcEvoConstants.AcLive,
+            IsRpmLimiterOn = 1,
+            CarFfbMultiplier = 0.72f
+        };
+
+        var frame = AcEvoFrameMapper.MapFrame(in phys, in gfx, 1.0, true, 7000f, new AcEvoAdapterOptions());
+
+        Assert.True(frame.RpmLimiterActive);
+        Assert.True(frame.GameAutoShifterOn);
+        Assert.Equal(0.72f, frame.CarFfbMultiplier);
+        Assert.Equal(0.085f, frame.PitchRad);
+
+        // Zero or invalid CarFfbMultiplier maps to null
+        gfx.CarFfbMultiplier = 0.0f;
+        var frameZeroMult = AcEvoFrameMapper.MapFrame(in phys, in gfx, 1.1, true, 7000f, new AcEvoAdapterOptions());
+        Assert.Null(frameZeroMult.CarFfbMultiplier);
+    }
+
     private static unsafe void WriteAscii(byte* dst, string text)
     {
         var bytes = Encoding.UTF8.GetBytes(text);

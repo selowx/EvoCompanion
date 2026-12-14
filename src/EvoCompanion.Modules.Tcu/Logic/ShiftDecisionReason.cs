@@ -12,5 +12,7 @@ public enum ShiftDecisionReason
     Downshift = 7,
     SelectorStandingStart = 8,
     SelectorReverse = 9,
-    SelectorNeutral = 10
+    SelectorNeutral = 10,
+    AntiLug = 11,
+    ManualLimiterGuard = 12
 }

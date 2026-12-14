@@ -21,11 +21,14 @@ public sealed partial class TcuViewModel : ObservableObject
 
     private static readonly HashSet<string> AutoSaveProperties = new(StringComparer.Ordinal)
     {
-        nameof(SelectedMode), nameof(OutputMode), nameof(HShifterMode), nameof(YieldResume),
+        nameof(SelectedMode), nameof(CarPolicy), nameof(AggressivenessPercent),
+        nameof(OutputMode), nameof(HShifterMode), nameof(YieldResume),
         nameof(PrndNeutral), nameof(ManualTimeoutSeconds), nameof(PaddleHoldToAutoSeconds),
-        nameof(ManualAntiStallEnabled), nameof(SyncWithGameDriveMode), nameof(AdaptiveModeEnabled),
-        nameof(AdaptiveRelaxSeconds), nameof(BothPaddlesCycleMode), nameof(SuspendInPit),
-        nameof(DriftMode), nameof(GatesBoundInGame), nameof(PulseMs),
+        nameof(ManualTempLimiterProtection), nameof(ManualTempAntiLugEnabled), nameof(ManualLockedAntiStallEnabled),
+        nameof(SyncWithGameDriveMode), nameof(ReverseGameDriveModeOrder),
+        nameof(AdaptiveModeEnabled), nameof(AdaptiveRelaxSeconds), nameof(CruiseDetectionEnabled),
+        nameof(BothPaddlesCycleMode), nameof(SuspendInPit),
+        nameof(DriftMode), nameof(GradeCompensationEnabled), nameof(GatesBoundInGame), nameof(PulseMs),
         nameof(UpshiftCurveCsv), nameof(DownshiftCurveCsv)
     };
 
@@ -38,6 +41,7 @@ public sealed partial class TcuViewModel : ObservableObject
     {
         _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
         Modes = Enum.GetValues<TcuMode>();
+        CarPolicies = Enum.GetValues<CarTcuPolicy>();
         OutputModes = Enum.GetValues<TcuOutputMode>();
         HShifterModes = Enum.GetValues<HShifterMode>();
         YieldResumeModes = Enum.GetValues<YieldResumeMode>();
@@ -60,6 +64,7 @@ public sealed partial class TcuViewModel : ObservableObject
     public event Action<TcuDiagnostics>? DiagnosticsUpdated;
 
     public TcuMode[] Modes { get; }
+    public CarTcuPolicy[] CarPolicies { get; }
     public TcuOutputMode[] OutputModes { get; }
     public HShifterMode[] HShifterModes { get; }
     public YieldResumeMode[] YieldResumeModes { get; }
@@ -67,19 +72,28 @@ public sealed partial class TcuViewModel : ObservableObject
 
     // Settings properties
     [ObservableProperty] private TcuMode _selectedMode = TcuMode.Comfort;
+    [ObservableProperty] private CarTcuPolicy _carPolicy = CarTcuPolicy.AutoDetect;
+    [ObservableProperty] private double _aggressivenessPercent;
+    [ObservableProperty] private string _aggressivenessPreviewText = "Effective U(L): 0%: 30% | 50%: 48% | 100%: 88% RPM";
+    [ObservableProperty] private string _carPolicyStatusText = "AutoDetect: Road cars enabled, GT/Race cars disabled automatically.";
     [ObservableProperty] private TcuOutputMode _outputMode = TcuOutputMode.Sequential;
     [ObservableProperty] private HShifterMode _hShifterMode = HShifterMode.Off;
     [ObservableProperty] private YieldResumeMode _yieldResume = YieldResumeMode.AutoNeutral;
     [ObservableProperty] private PrndNeutralBehavior _prndNeutral = PrndNeutralBehavior.HoldLast;
     [ObservableProperty] private double _manualTimeoutSeconds = 8.0;
     [ObservableProperty] private double _paddleHoldToAutoSeconds = 1.5;
-    [ObservableProperty] private bool _manualAntiStallEnabled = true;
+    [ObservableProperty] private bool _manualTempLimiterProtection = true;
+    [ObservableProperty] private bool _manualTempAntiLugEnabled = true;
+    [ObservableProperty] private bool _manualLockedAntiStallEnabled;
     [ObservableProperty] private bool _syncWithGameDriveMode = true;
+    [ObservableProperty] private bool _reverseGameDriveModeOrder;
     [ObservableProperty] private bool _adaptiveModeEnabled;
     [ObservableProperty] private double _adaptiveRelaxSeconds = 15.0;
+    [ObservableProperty] private bool _cruiseDetectionEnabled = true;
     [ObservableProperty] private bool _bothPaddlesCycleMode;
     [ObservableProperty] private bool _suspendInPit = true;
     [ObservableProperty] private bool _driftMode;
+    [ObservableProperty] private bool _gradeCompensationEnabled = true;
     [ObservableProperty] private bool _gatesBoundInGame;
     [ObservableProperty] private int _pulseMs = 40;
     [ObservableProperty] private string _upshiftCurveCsv = "0.30, 0.36, 0.48, 0.65, 0.88";
@@ -100,6 +114,9 @@ public sealed partial class TcuViewModel : ObservableObject
     [ObservableProperty] private int _shiftCount;
 
     partial void OnSelectedModeChanged(TcuMode value) => RefreshCurveStringsForMode(value);
+    partial void OnAggressivenessPercentChanged(double value) => UpdateAggressivenessPreview();
+    partial void OnUpshiftCurveCsvChanged(string value) => UpdateAggressivenessPreview();
+    partial void OnDownshiftCurveCsvChanged(string value) => UpdateAggressivenessPreview();
     partial void OnHShifterModeChanged(HShifterMode value) => UpdateBindingConflictWarning();
     partial void OnOutputModeChanged(TcuOutputMode value) => UpdateBindingConflictWarning();
     partial void OnGatesBoundInGameChanged(bool value) => UpdateBindingConflictWarning();
@@ -127,19 +144,25 @@ public sealed partial class TcuViewModel : ObservableObject
         {
             var s = _ctx.GetSettings<TcuSettings>(TcuModule.ModuleId);
             SelectedMode = s.Mode;
+            CarPolicy = s.CarPolicy;
             OutputMode = s.OutputMode;
             HShifterMode = s.HShifterMode;
             YieldResume = s.YieldResume;
             PrndNeutral = s.PrndNeutral;
             ManualTimeoutSeconds = s.ManualTimeoutSeconds;
             PaddleHoldToAutoSeconds = s.PaddleHoldToAutoSeconds;
-            ManualAntiStallEnabled = s.ManualAntiStallEnabled;
+            ManualTempLimiterProtection = s.ManualTempLimiterProtection;
+            ManualTempAntiLugEnabled = s.ManualTempAntiLugEnabled;
+            ManualLockedAntiStallEnabled = s.ManualLockedAntiStallEnabled;
             SyncWithGameDriveMode = s.SyncWithGameDriveMode;
+            ReverseGameDriveModeOrder = s.ReverseGameDriveModeOrder;
             AdaptiveModeEnabled = s.AdaptiveModeEnabled;
             AdaptiveRelaxSeconds = s.AdaptiveRelaxSeconds;
+            CruiseDetectionEnabled = s.CruiseDetectionEnabled;
             BothPaddlesCycleMode = s.BothPaddlesCycleMode;
             SuspendInPit = s.SuspendInPit;
             DriftMode = s.DriftMode;
+            GradeCompensationEnabled = s.GradeCompensationEnabled;
             GatesBoundInGame = s.GatesBoundInGame;
             PulseMs = s.PulseMs;
             RefreshCurveStringsForMode(s.Mode);
@@ -161,6 +184,8 @@ public sealed partial class TcuViewModel : ObservableObject
             var p = s.GetProfile(mode);
             UpshiftCurveCsv = string.Join(", ", p.UpshiftRpmRatio.Select(v => v.ToString("0.00", CultureInfo.InvariantCulture)));
             DownshiftCurveCsv = string.Join(", ", p.DownshiftRpmRatio.Select(v => v.ToString("0.00", CultureInfo.InvariantCulture)));
+            AggressivenessPercent = Math.Round(p.ClampedAggressiveness * 100.0, 1);
+            UpdateAggressivenessPreview();
         }
         finally
         {
@@ -187,25 +212,33 @@ public sealed partial class TcuViewModel : ObservableObject
         var modeProfile = current.GetProfile(SelectedMode) with
         {
             UpshiftRpmRatio = uArr,
-            DownshiftRpmRatio = dArr
+            DownshiftRpmRatio = dArr,
+            AggressivenessOffset = Math.Clamp((float)(AggressivenessPercent / 100.0), TcuModeProfile.MinAggressivenessOffset, TcuModeProfile.MaxAggressivenessOffset)
         };
 
         var updated = current with
         {
             Mode = SelectedMode,
+            CarPolicy = CarPolicy,
             OutputMode = OutputMode,
             HShifterMode = HShifterMode,
             YieldResume = YieldResume,
             PrndNeutral = PrndNeutral,
             ManualTimeoutSeconds = Math.Clamp(ManualTimeoutSeconds, 1.0, 60.0),
             PaddleHoldToAutoSeconds = Math.Clamp(PaddleHoldToAutoSeconds, 0.0, 10.0),
-            ManualAntiStallEnabled = ManualAntiStallEnabled,
+            ManualAntiStallEnabled = ManualTempAntiLugEnabled,
+            ManualTempLimiterProtection = ManualTempLimiterProtection,
+            ManualTempAntiLugEnabled = ManualTempAntiLugEnabled,
+            ManualLockedAntiStallEnabled = ManualLockedAntiStallEnabled,
             SyncWithGameDriveMode = SyncWithGameDriveMode,
+            ReverseGameDriveModeOrder = ReverseGameDriveModeOrder,
             AdaptiveModeEnabled = AdaptiveModeEnabled,
             AdaptiveRelaxSeconds = Math.Clamp(AdaptiveRelaxSeconds, 3.0, 120.0),
+            CruiseDetectionEnabled = CruiseDetectionEnabled,
             BothPaddlesCycleMode = BothPaddlesCycleMode,
             SuspendInPit = SuspendInPit,
             DriftMode = DriftMode,
+            GradeCompensationEnabled = GradeCompensationEnabled,
             GatesBoundInGame = GatesBoundInGame,
             PulseMs = Math.Clamp(PulseMs, 20, 120),
             Comfort = SelectedMode == TcuMode.Comfort ? modeProfile : current.Comfort,
@@ -238,7 +271,14 @@ public sealed partial class TcuViewModel : ObservableObject
         GearBadgeBrush = BrushForDiagnostics(diag);
         OverlaySubText = FormatOverlaySubText(diag);
         RpmLoadText = $"r={diag.RpmRatio:F2} (eff {diag.EffectiveRpmRatio:F2}) | L={diag.Load:F2} | U={diag.UpThreshold:F2} D={diag.DownThreshold:F2}";
-        HoldsText = diag.ActiveHolds.ToString();
+        HoldsText = diag.IsCruising
+            ? (diag.ActiveHolds == TcuHoldFlags.None ? "Cruising" : $"{diag.ActiveHolds} | Cruising")
+            : diag.ActiveHolds.ToString();
+        CarPolicyStatusText = string.IsNullOrWhiteSpace(diag.CurrentCarName)
+            ? "AutoDetect: Road cars enabled, GT/Race cars disabled automatically."
+            : diag.State == TcuState.DisabledForCar
+                ? $"Car: {diag.CurrentCarName} — TCU OFF ({(diag.IsRaceCarAutoDetected ? "Auto-detected Race Car" : "Disabled for car")})"
+                : $"Car: {diag.CurrentCarName} — TCU ON ({(diag.IsRaceCarAutoDetected ? "Race car forced ON" : "Road car")})";
         LastDecisionText = $"{diag.LastDecision.Kind}x{diag.LastDecision.Steps} ({diag.LastDecision.Reason})";
         ShiftCount = diag.ShiftCount;
         LearnedRatiosText = diag.LearnedRatios.Count == 0
@@ -258,6 +298,13 @@ public sealed partial class TcuViewModel : ObservableObject
         if (diag.State == TcuState.YieldH)
         {
             return "H";
+        }
+
+        if (diag.State == TcuState.DisabledForCar)
+        {
+            return diag.Gear > 0
+                ? diag.Gear.ToString(CultureInfo.InvariantCulture)
+                : diag.Gear == 0 ? "N" : "R";
         }
 
         // Neutral and Reverse always display cleanly as "N" and "R" (never "MN", "MR", "DN", "SR")
@@ -297,6 +344,11 @@ public sealed partial class TcuViewModel : ObservableObject
             return "H-GATE";
         }
 
+        if (diag.State == TcuState.DisabledForCar)
+        {
+            return "CAR OFF";
+        }
+
         if (diag.Gear == 0)
         {
             return "NEUTRAL";
@@ -312,17 +364,19 @@ public sealed partial class TcuViewModel : ObservableObject
             return diag.State == TcuState.ManualLocked ? "MANUAL LOCK" : "MANUAL";
         }
 
-        return diag.Mode switch
+        var modeLabel = diag.Mode switch
         {
             TcuMode.Sport => "SPORT",
             TcuMode.Track => "TRACK",
             _ => "COMFORT"
         };
+
+        return diag.IsCruising ? $"{modeLabel} · CRUISE" : modeLabel;
     }
 
     public static Brush BrushForDiagnostics(TcuDiagnostics diag)
     {
-        if (diag.State is TcuState.Suspended or TcuState.YieldH)
+        if (diag.State is TcuState.Suspended or TcuState.YieldH or TcuState.DisabledForCar)
         {
             return MutedBrush;
         }
@@ -368,5 +422,24 @@ public sealed partial class TcuViewModel : ObservableObject
         }
 
         return true;
+    }
+
+    private void UpdateAggressivenessPreview()
+    {
+        if (!TryParseCurve5(UpshiftCurveCsv, out var uArr) || !TryParseCurve5(DownshiftCurveCsv, out var dArr))
+        {
+            return;
+        }
+
+        var previewProfile = new TcuModeProfile
+        {
+            UpshiftRpmRatio = uArr,
+            DownshiftRpmRatio = dArr,
+            AggressivenessOffset = Math.Clamp((float)(AggressivenessPercent / 100.0), TcuModeProfile.MinAggressivenessOffset, TcuModeProfile.MaxAggressivenessOffset)
+        };
+        var (up, _) = previewProfile.ComputeEffectiveCurveArrays(0.98f);
+        AggressivenessPreviewText = string.Create(
+            CultureInfo.InvariantCulture,
+            $"Effective upshift: 0%→{up[0] * 100f:F0}% | 50%→{up[2] * 100f:F0}% | 100%→{up[4] * 100f:F0}% RPM ({AggressivenessPercent:+0.#;-0.#;0}%)");
     }
 }

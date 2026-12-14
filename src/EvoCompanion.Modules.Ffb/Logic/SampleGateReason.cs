@@ -7,5 +7,6 @@ public enum SampleGateReason
     Stale = 2,
     InPit = 3,
     LowSpeed = 4,
-    InvalidValue = 5
+    InvalidValue = 5,
+    LowLoad = 6
 }

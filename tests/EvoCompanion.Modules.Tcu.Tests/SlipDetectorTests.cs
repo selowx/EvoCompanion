@@ -102,4 +102,53 @@ public sealed class SlipDetectorTests
             Assert.Equal(ShiftDecisionKind.None, dec.Kind);
         }
     }
+
+    [Fact]
+    public void Slip_FrontWheelSpinAndTcActive_TriggersSlipForFwdAndAwd()
+    {
+        var learner = new GearRatioLearner();
+        var settings = new TcuSettings { SlipThreshold = 0.15f };
+        var conditioner = new SignalConditioner();
+        var slip = new SlipDetector();
+
+        // FWD front-left wheelspin (RL/RR = 0)
+        var fwdSpin = new TelemetryFrame
+        {
+            Timestamp = 0.10,
+            Status = GameStatus.Live,
+            IsFresh = true,
+            Gear = 2,
+            SpeedKmh = 60f,
+            Rpm = 4500f,
+            MaxRpm = 7000f,
+            Throttle = 0.80f,
+            WheelSlip = new WheelQuad<float>(0.35f, 0.02f, 0.0f, 0.0f)
+        };
+        var sig1 = conditioner.Update(in fwdSpin, 0.10, 0.01);
+        Assert.True(slip.Update(in fwdSpin, in sig1, learner, settings, 0.01));
+
+        // Reset and verify native TcActive under throttle also triggers slip
+        slip.Reset();
+        var tcFrame = fwdSpin with
+        {
+            Timestamp = 0.20,
+            WheelSlip = new WheelQuad<float>(0.02f, 0.02f, 0.02f, 0.02f),
+            TcActive = true
+        };
+        var sig2 = conditioner.Update(in tcFrame, 0.20, 0.01);
+        Assert.True(slip.Update(in tcFrame, in sig2, learner, settings, 0.01));
+    }
+
+    [Fact]
+    public void IsRearLocking_DetectsFrontWheelLockupUnderBraking()
+    {
+        var settings = new TcuSettings { SlipThreshold = 0.15f };
+        var frontLock = new TelemetryFrame
+        {
+            Brake = 0.60f,
+            WheelSlip = new WheelQuad<float>(0.30f, 0.25f, 0.01f, 0.01f)
+        };
+
+        Assert.True(SlipDetector.IsRearLocking(in frontLock, settings));
+    }
 }

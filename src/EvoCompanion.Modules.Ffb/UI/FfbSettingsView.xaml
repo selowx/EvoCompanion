@@ -18,6 +18,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Grid.Column="0" Text="FFB Scale:" VerticalAlignment="Center" Margin="0,3"
@@ -38,6 +39,10 @@
                     <CheckBox Grid.Row="3" Grid.ColumnSpan="2" Content="finalFF signal is post-gain (includes in-game FFB gain)"
                               IsChecked="{Binding SignalIsPostGain}" Margin="0,5"
                               ToolTip="Check if AC EVO's finalFF telemetry already scales with your in-game FFB Gain slider (recommended default). Affects how Auto-Gain computes recommendations." />
+
+                    <CheckBox Grid.Row="4" Grid.ColumnSpan="2" Content="Filter straight-line low-load samples from Auto-Gain histogram"
+                              IsChecked="{Binding ActiveLoadGateEnabled}" Margin="0,3"
+                              ToolTip="Excludes unloaded straightaway driving (|LatG| &lt; 0.25 g and |FFB| &lt; 12%) from the Auto-Gain histogram so recommendations stay consistent across fast tracks (Monza) and twisty tracks." />
                 </Grid>
             </GroupBox>
 
@@ -55,39 +60,44 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Current In-Game Gain (%):" VerticalAlignment="Center" Margin="0,3"
-                               ToolTip="Your current AC EVO FFB gain percentage for this car. Used as the starting point for Auto-Gain recommendations." />
-                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding CurrentGainPct}" Margin="0,3"
+                    <CheckBox Grid.Row="0" Grid.ColumnSpan="2" Content="Auto-sync live per-car FFB gain from AC EVO telemetry"
+                              IsChecked="{Binding AutoSyncCarFfbGain}" Margin="0,3"
+                              ToolTip="Reads AC EVO's live per-car FFB multiplier automatically so you don't need to type Current In-Game Gain manually and histogram resets automatically if you change gain in-game." />
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Current In-Game Gain (%):" VerticalAlignment="Center" Margin="0,3"
+                               ToolTip="Your current AC EVO FFB gain percentage for this car. Auto-synced when Auto-sync is enabled, or set manually." />
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding CurrentGainPct}" Margin="0,3"
                              ToolTip="Current AC EVO in-game FFB gain (%) for this car." />
 
-                    <CheckBox Grid.Row="1" Grid.ColumnSpan="2" Content="Enable semi-automatic FFB hotkey nudger (off by default)"
+                    <CheckBox Grid.Row="2" Grid.ColumnSpan="2" Content="Enable semi-automatic FFB hotkey nudger (off by default)"
                               IsChecked="{Binding NudgerEnabled}" Margin="0,5"
                               ToolTip="When enabled, automatically taps your bound ffb.gain_up / ffb.gain_down keys in safe moments (pit lane / stopped) to dial in clip-free FFB." />
 
-                    <CheckBox Grid.Row="2" Grid.ColumnSpan="2" Content="Allow straight-line nudges (|LatG| &lt; 0.2 &amp; low FFB)"
+                    <CheckBox Grid.Row="3" Grid.ColumnSpan="2" Content="Allow straight-line nudges (|LatG| &lt; 0.2 &amp; low FFB)"
                               IsChecked="{Binding StraightLineNudgeEnabled}" Margin="0,3"
                               ToolTip="Allows the nudger to adjust gain on smooth straightaways instead of waiting until you stop or enter the pits." />
 
-                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Hotkey Step (% per press):" VerticalAlignment="Center" Margin="0,3"
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Hotkey Step (% per press):" VerticalAlignment="Center" Margin="0,3"
                                ToolTip="How much AC EVO changes FFB gain per single hotkey press (calibrate using the wizard below)." />
-                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding StepPctPerPress}" Margin="0,3"
+                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding StepPctPerPress}" Margin="0,3"
                              ToolTip="Gain change (%) per hotkey tap in AC EVO (default 1.0%)." />
 
-                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Min Gain (%):" VerticalAlignment="Center" Margin="0,3"
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Min Gain (%):" VerticalAlignment="Center" Margin="0,3"
                                ToolTip="Safety floor: Auto-Gain and Nudger will never recommend or lower gain below this value (default 20%)." />
-                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding GainMinPct}" Margin="0,3"
+                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding GainMinPct}" Margin="0,3"
                              ToolTip="Minimum allowed FFB gain percentage (default 20%)." />
 
-                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Max Gain (%):" VerticalAlignment="Center" Margin="0,3"
+                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Max Gain (%):" VerticalAlignment="Center" Margin="0,3"
                                ToolTip="Safety ceiling: Auto-Gain and Nudger will never recommend or raise gain above this value (default 150%)." />
-                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding GainMaxPct}" Margin="0,3"
+                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding GainMaxPct}" Margin="0,3"
                              ToolTip="Maximum allowed FFB gain percentage (default 150%)." />
 
-                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Car FFB Notes:" VerticalAlignment="Top" Margin="0,5"
+                    <TextBlock Grid.Row="7" Grid.Column="0" Text="Car FFB Notes:" VerticalAlignment="Top" Margin="0,5"
                                ToolTip="Optional personal notes saved per car (e.g. wheelbase torque, steering feel notes)." />
-                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Notes}" AcceptsReturn="True" Height="50" Margin="0,3"
+                    <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding Notes}" AcceptsReturn="True" Height="50" Margin="0,3"
                              ToolTip="Personal FFB notes saved in this car's profile." />
                 </Grid>
             </GroupBox>

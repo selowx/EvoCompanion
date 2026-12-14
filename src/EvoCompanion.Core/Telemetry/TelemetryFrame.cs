@@ -29,4 +29,8 @@ public sealed record TelemetryFrame
     public string? PerformanceModeName { get; init; }
     public int? PerformanceModeIndex { get; init; }
     public int? PerformanceModeMax { get; init; }
+    public bool RpmLimiterActive { get; init; }
+    public bool GameAutoShifterOn { get; init; }
+    public float? CarFfbMultiplier { get; init; }
+    public float? PitchRad { get; init; }
 }

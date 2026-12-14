@@ -56,7 +56,9 @@ public sealed class KickdownDetector
             return 0;
         }
 
-        var maxSkip = Math.Clamp(profile.MaxSkip, 1, 4);
+        var overdriveBoost = learner.MaxGear >= 8 && g >= 7 ? 1 : 0;
+        var maxSkip = Math.Clamp(profile.MaxSkip + overdriveBoost, 1, 4);
+        var maxKickdownR = Math.Min(profile.RKickdown, settings.ROverRev);
         for (var k = maxSkip; k >= 1; k--)
         {
             var targetGear = g - k;
@@ -73,7 +75,7 @@ public sealed class KickdownDetector
                 frame.MaxRpm,
                 settings.FallbackRatioStep);
 
-            if (rProj <= profile.RKickdown)
+            if (rProj <= maxKickdownR)
             {
                 return k;
             }

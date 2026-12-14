@@ -6,5 +6,6 @@ public enum TcuState
     Auto = 1,
     ManualTemp = 2,
     ManualLocked = 3,
-    YieldH = 4
+    YieldH = 4,
+    DisabledForCar = 5
 }

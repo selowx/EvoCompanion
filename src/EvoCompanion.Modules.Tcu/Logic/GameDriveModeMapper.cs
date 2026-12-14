@@ -2,7 +2,7 @@ namespace EvoCompanion.Modules.Tcu.Logic;
 
 public static class GameDriveModeMapper
 {
-    public static bool TryMap(string? modeName, int? modeIndex, int? modeMax, out TcuMode mapped)
+    public static bool TryMap(string? modeName, int? modeIndex, int? modeMax, out TcuMode mapped, bool reverseIndexOrder = false)
     {
         if (!string.IsNullOrWhiteSpace(modeName))
         {
@@ -33,6 +33,11 @@ public static class GameDriveModeMapper
         if (modeIndex.HasValue && modeMax.HasValue && modeMax.Value > 0)
         {
             var frac = (float)Math.Clamp(modeIndex.Value, 0, modeMax.Value) / modeMax.Value;
+            if (reverseIndexOrder)
+            {
+                frac = 1.0f - frac;
+            }
+
             mapped = frac >= 0.75f
                 ? TcuMode.Track
                 : frac >= 0.35f

@@ -179,4 +179,38 @@ public sealed class HoldsTests
 
         Assert.True(limFired);
     }
+
+    [Fact]
+    public void CorneringHold_SpeedAndLockScaled_DoesNotTriggerOnGentleLowSpeedBend()
+    {
+        var conditioner = new SignalConditioner();
+
+        // 900 deg road car: 25 deg steering = 25/450 = 0.0556 normalized at 35 km/h with low LatG (0.12 g)
+        var gentleBend = new TelemetryFrame
+        {
+            Timestamp = 0.10,
+            Status = GameStatus.Live,
+            IsFresh = true,
+            SpeedKmh = 35f,
+            SteerDegrees = 25f,
+            SteerNormalized = 25f / 450f,
+            LatG = 0.12f
+        };
+
+        var sigGentle = conditioner.Update(in gentleBend, 0.10, 0.01);
+        Assert.False(sigGentle.Cornering);
+
+        // High-speed turn-in (80 km/h, 10% lock = 0.10 normalized) triggers predictive cornering hold
+        var highSpeedTurn = gentleBend with
+        {
+            Timestamp = 0.11,
+            SpeedKmh = 80f,
+            SteerNormalized = 0.10f,
+            SteerDegrees = 45f,
+            LatG = 0.20f
+        };
+
+        var sigFast = conditioner.Update(in highSpeedTurn, 0.11, 0.01);
+        Assert.True(sigFast.Cornering);
+    }
 }

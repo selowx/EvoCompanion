@@ -18,6 +18,7 @@ public sealed class TcuModule : IModule
     private readonly KickdownDetector _kickdown = new();
     private readonly OverrideStateMachine _overrideSm = new();
     private readonly AdaptiveModeController _adaptive = new();
+    private readonly CruiseDetector _cruise = new();
     private readonly ShiftPlanner _planner = new();
     private readonly ShiftExecutor _executor = new();
 
@@ -29,8 +30,12 @@ public sealed class TcuModule : IModule
     private ShiftCurves _curves = new(TcuModeProfile.CreateComfort().UpshiftRpmRatio, TcuModeProfile.CreateComfort().DownshiftRpmRatio);
     private ShiftDecision _lastDecision = ShiftDecision.None();
     private double _lastReverseWarnTime = -10.0;
+    private double _lastGameAutoShifterWarnTime = double.NegativeInfinity;
     private string? _lastGameModeName;
     private int? _lastGameModeIndex;
+    private string _currentCarId = string.Empty;
+    private string _currentCarDisplayName = string.Empty;
+    private bool _isRaceCarDetected;
 
     public ModuleDescriptor Descriptor { get; } = new(
         ModuleId,
@@ -78,10 +83,15 @@ public sealed class TcuModule : IModule
         _kickdown.Reset();
         _overrideSm.Reset();
         _adaptive.Reset();
+        _cruise.Reset();
         _planner.ResetDwells();
         _executor.Reset();
         _lastGameModeName = null;
         _lastGameModeIndex = null;
+        _lastGameAutoShifterWarnTime = double.NegativeInfinity;
+        _currentCarId = session.CarId ?? string.Empty;
+        _currentCarDisplayName = session.CarDisplayName ?? string.Empty;
+        _isRaceCarDetected = CarCategoryClassifier.IsRaceCar(_currentCarId, _currentCarDisplayName);
 
         ReloadSettings();
         _learner.SetSessionMaxGear(session.MaxGear);
@@ -101,6 +111,26 @@ public sealed class TcuModule : IModule
         }
 
         var frame = tick.Frame;
+        if (!CarCategoryClassifier.ShouldEnableTcu(_settings.CarPolicy, _currentCarId, _currentCarDisplayName))
+        {
+            _executor.Abort(_ctx.Actions);
+            _planner.ResetDwells();
+            _cruise.Reset();
+            PublishDiagnostics(TcuState.DisabledForCar, frame, default, TcuHoldFlags.None, isCruising: false);
+            return;
+        }
+
+        if (frame.Status == GameStatus.Live &&
+            frame.IsFresh &&
+            frame.GameAutoShifterOn &&
+            (double.IsNegativeInfinity(_lastGameAutoShifterWarnTime) || tick.Time - _lastGameAutoShifterWarnTime >= 30.0))
+        {
+            _lastGameAutoShifterWarnTime = tick.Time;
+            _ctx.Diagnostics.Notify(
+                NotificationLevel.Warning,
+                "AC EVO's built-in Auto-Shifter is enabled and may conflict with EvoCompanion TCU. Disable Auto-Shifter in AC EVO assists.");
+        }
+
         var signals = frame.Status == GameStatus.Live && frame.IsFresh
             ? _conditioner.Update(in frame, tick.Time, tick.Dt)
             : default;
@@ -149,7 +179,12 @@ public sealed class TcuModule : IModule
                 _lastGameModeName = frame.PerformanceModeName;
                 _lastGameModeIndex = frame.PerformanceModeIndex;
 
-                if (GameDriveModeMapper.TryMap(frame.PerformanceModeName, frame.PerformanceModeIndex, frame.PerformanceModeMax, out var syncedMode) &&
+                if (GameDriveModeMapper.TryMap(
+                        frame.PerformanceModeName,
+                        frame.PerformanceModeIndex,
+                        frame.PerformanceModeMax,
+                        out var syncedMode,
+                        _settings.ReverseGameDriveModeOrder) &&
                     syncedMode != _activeMode)
                 {
                     _activeMode = syncedMode;
@@ -182,7 +217,8 @@ public sealed class TcuModule : IModule
 
         if (_overrideSm.State == TcuState.Suspended)
         {
-            PublishDiagnostics(_overrideSm.State, frame, signals, TcuHoldFlags.None);
+            _cruise.Reset();
+            PublishDiagnostics(_overrideSm.State, frame, signals, TcuHoldFlags.None, isCruising: false);
             return;
         }
 
@@ -197,9 +233,11 @@ public sealed class TcuModule : IModule
 
         var profile = _settings.GetProfile(_effectiveMode);
         var holdFlags = _holds.Update(in frame, in signals, profile, slipActive, driftHold, tick.Time, tick.Dt);
+        var isCruising = isAuto && _cruise.Update(_effectiveMode, in frame, in signals, slipActive, _settings, tick.Dt);
 
         if (isAuto)
         {
+            _planner.ResetManualDwells();
             var kickdownSteps = _kickdown.Evaluate(
                 in frame,
                 in signals,
@@ -228,7 +266,9 @@ public sealed class TcuModule : IModule
                 DriftHold = driftHold,
                 KickdownSteps = kickdownSteps,
                 Selector = _selector,
-                RearLocking = rearLocking
+                RearLocking = rearLocking,
+                IsCruising = isCruising,
+                EffectiveMode = _effectiveMode
             };
 
             var decision = _planner.Evaluate(in plannerInput);
@@ -248,44 +288,56 @@ public sealed class TcuModule : IModule
         }
         else
         {
-            _planner.ResetDwells();
+            _cruise.Reset();
 
-            // Anti-stall downshift in ManualTemp/ManualLocked when slowing to a stop in high gear
-            if (_settings.ManualAntiStallEnabled &&
-                (_overrideSm.State is TcuState.ManualTemp or TcuState.ManualLocked))
+            var manualInput = new PlannerInput
             {
-                var antiStallInput = new PlannerInput
-                {
-                    Time = tick.Time,
-                    Dt = tick.Dt,
-                    Frame = frame,
-                    Signals = signals,
-                    Settings = _settings,
-                    Profile = profile,
-                    Curves = _curves,
-                    Learner = _learner,
-                    ExecutorBusy = _executor.IsBusy || _executor.IsSuspended(tick.Time),
-                    LastShiftTime = _executor.LastShiftTime,
-                    LastUpshiftTime = _executor.LastUpshiftTime,
-                    MaxGear = _learner.MaxGear,
-                    Holds = holdFlags,
-                    SlipActive = slipActive,
-                    DriftHold = driftHold,
-                    KickdownSteps = 0,
-                    Selector = _selector,
-                    RearLocking = rearLocking
-                };
+                Time = tick.Time,
+                Dt = tick.Dt,
+                Frame = frame,
+                Signals = signals,
+                Settings = _settings,
+                Profile = profile,
+                Curves = _curves,
+                Learner = _learner,
+                ExecutorBusy = _executor.IsBusy || _executor.IsSuspended(tick.Time),
+                LastShiftTime = _executor.LastShiftTime,
+                LastUpshiftTime = _executor.LastUpshiftTime,
+                MaxGear = _learner.MaxGear,
+                Holds = holdFlags,
+                SlipActive = slipActive,
+                DriftHold = driftHold,
+                KickdownSteps = 0,
+                Selector = _selector,
+                RearLocking = rearLocking,
+                IsCruising = false,
+                EffectiveMode = _effectiveMode
+            };
 
-                var antiStallDecision = _planner.EvaluateManualAntiStall(in antiStallInput);
-                if (antiStallDecision.Kind != ShiftDecisionKind.None)
-                {
-                    _lastDecision = antiStallDecision;
-                    _executor.TryStart(antiStallDecision, frame.Gear, tick.Time, _settings, _ctx.Actions);
-                }
+            ShiftDecision protectiveDecision = ShiftDecision.None();
+            if (_overrideSm.State == TcuState.ManualTemp)
+            {
+                // Temporary paddle override: redline upshift + any-speed anti-lug without interrupting override timer
+                protectiveDecision = _planner.EvaluateManualTempProtection(in manualInput);
+            }
+            else if (_overrideSm.State == TcuState.ManualLocked && _settings.ManualLockedAntiStallEnabled)
+            {
+                // Locked Manual is 100% pure manual by default unless user explicitly opts into anti-stall
+                protectiveDecision = _planner.EvaluateManualAntiStall(in manualInput);
+            }
+            else
+            {
+                _planner.ResetDwells();
+            }
+
+            if (protectiveDecision.Kind != ShiftDecisionKind.None)
+            {
+                _lastDecision = protectiveDecision;
+                _executor.TryStart(protectiveDecision, frame.Gear, tick.Time, _settings, _ctx.Actions);
             }
         }
 
-        PublishDiagnostics(_overrideSm.State, frame, signals, holdFlags);
+        PublishDiagnostics(_overrideSm.State, frame, signals, holdFlags, isCruising);
     }
 
     public void Stop()
@@ -320,7 +372,7 @@ public sealed class TcuModule : IModule
     private void RebuildCurves()
     {
         var profile = _settings.GetProfile(_effectiveMode);
-        _curves = new ShiftCurves(profile.UpshiftRpmRatio, profile.DownshiftRpmRatio, _ctx?.Logger);
+        _curves = profile.CreateEffectiveCurves(Math.Min(0.98f, _settings.ROverRev + 0.03f), _ctx?.Logger);
     }
 
     private void PersistLearnedRatios()
@@ -344,7 +396,8 @@ public sealed class TcuModule : IModule
         TcuState state,
         TelemetryFrame frame,
         ConditionedSignals signals,
-        TcuHoldFlags holds)
+        TcuHoldFlags holds,
+        bool isCruising)
     {
         _ctx?.Diagnostics.Publish(new TcuDiagnostics(
             State: state,
@@ -363,6 +416,9 @@ public sealed class TcuModule : IModule
             LearnedRatios: _learner.Snapshot(),
             LastDecision: _lastDecision,
             ShiftCount: _executor.ShiftCount,
-            LastShiftTime: _executor.LastShiftTime));
+            LastShiftTime: _executor.LastShiftTime,
+            IsCruising: isCruising,
+            IsRaceCarAutoDetected: _isRaceCarDetected,
+            CurrentCarName: _currentCarDisplayName));
     }
 }

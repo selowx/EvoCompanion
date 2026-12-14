@@ -5,7 +5,7 @@ namespace EvoCompanion.Modules.Tcu.Logic;
 
 public sealed class GearRatioLearner
 {
-    public const int MaxSupportedGear = 8;
+    public const int MaxSupportedGear = 12;
     private const double RatioTau = 1.0;
     private const double MinValidDuration = 1.0;
     private const double MaxCv = 0.03;

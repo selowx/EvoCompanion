@@ -30,9 +30,11 @@ public sealed class AdaptiveModeController
         var absLat = MathF.Abs(frame.LatG);
         var moving = frame.SpeedKmh >= 20.0f;
 
-        var spirited = moving && (frame.Throttle >= 0.80f || absLat >= 0.55f || frame.LongG <= -0.65f);
-        var intense = moving && ((frame.Throttle >= 0.90f && absLat >= 0.75f) || absLat >= 0.90f || frame.LongG <= -0.90f);
-        var calm = frame.Throttle < 0.45f && absLat < 0.30f && frame.LongG > -0.35f;
+        // Trigger on both pedal demand AND actual forward/lateral/braking G so 840 hp hypercars
+        // (accelerating at 0.65 g on 50% throttle) respond just as naturally as 245 hp hot hatches.
+        var spirited = moving && (frame.Throttle >= 0.80f || frame.LongG >= 0.55f || absLat >= 0.55f || frame.LongG <= -0.65f);
+        var intense = moving && ((frame.Throttle >= 0.90f && absLat >= 0.75f) || frame.LongG >= 0.85f || absLat >= 0.90f || frame.LongG <= -0.90f);
+        var calm = frame.Throttle < 0.45f && frame.LongG < 0.35f && absLat < 0.30f && frame.LongG > -0.35f;
 
         var maxBoost = (int)TcuMode.Track - (int)baseMode;
         if (maxBoost <= 0)

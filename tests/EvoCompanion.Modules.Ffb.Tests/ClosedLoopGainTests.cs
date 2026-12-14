@@ -173,6 +173,75 @@ public sealed class ClosedLoopGainTests
         Assert.True(writer.Values.ContainsKey("updatedUtc"));
     }
 
+    [Fact]
+    public void FfbModule_AutoSyncCarFfbMultiplier_TracksLiveGainAndResetsHistogramOnManualChange()
+    {
+        var settings = new FfbSettings { AutoSyncCarFfbGain = true, CurrentGainPct = 100.0f };
+        var settingsJson = JsonSerializer.SerializeToNode(settings) as JsonObject ?? new JsonObject();
+        var root = new JsonObject { [FfbModule.ModuleId] = settingsJson };
+        var settingsView = new LayeredSettingsView(() => root, () => null);
+        var clock = new ManualClock(0.0);
+        var hub = new TelemetryHub();
+        var diagHub = new DiagnosticsHub(clock);
+        var host = new ModuleHost(
+            clock,
+            hub,
+            _ => new LoopbackFfbSink(_ => { }),
+            diagHub,
+            settingsView,
+            new RecordingSettingsWriter(),
+            NullLoggerFactory.Instance);
+        host.Add(new FfbModule());
+        host.StartAll();
+
+        // First live frames report CarFfbMultiplier = 0.75 (75%) and feed samples into histogram
+        long seq = 0;
+        for (var i = 0; i < 40; i++)
+        {
+            var t = i * 0.05;
+            clock.Set(t);
+            for (var sub = 0; sub < 5; sub++)
+            {
+                var hr = new HighRateSample(t + sub * 0.01, ++seq, 0.60f, LatG: 0.7f, LongG: 0f, VertG: 0f, SpeedKmh: 100f, Brake: 0f);
+                hub.PushHighRate(in hr);
+            }
+
+            hub.Publish(TelemetryFrame.Empty with
+            {
+                Sequence = seq,
+                Timestamp = t,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                SpeedKmh = 100f,
+                LatG = 0.7f,
+                CarFfbMultiplier = 0.75f
+            });
+            host.Tick();
+        }
+
+        Assert.True(diagHub.TryGet<FfbDiagnostics>(FfbModule.ModuleId, out var diag1) && diag1 is not null);
+        Assert.Equal(75.0f, diag1.CurrentGainPct, 2);
+        Assert.True(diag1.AcceptedSamples > 0);
+
+        // User changes in-game gain to 60% (0.60) -> CurrentGainPct updates and histogram resets
+        clock.Advance(0.05);
+        hub.Publish(TelemetryFrame.Empty with
+        {
+            Sequence = ++seq,
+            Timestamp = clock.Now,
+            Status = GameStatus.Live,
+            IsFresh = true,
+            SpeedKmh = 100f,
+            LatG = 0.7f,
+            CarFfbMultiplier = 0.60f
+        });
+        host.Tick();
+
+        Assert.True(diagHub.TryGet<FfbDiagnostics>(FfbModule.ModuleId, out var diag2) && diag2 is not null);
+        Assert.Equal(60.0f, diag2.CurrentGainPct, 2);
+        Assert.Equal(0, diag2.AcceptedSamples);
+    }
+
     private sealed class LoopbackFfbSink : IActionSink
     {
         private readonly Action<float> _onGainDelta;

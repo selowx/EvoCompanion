@@ -17,4 +17,7 @@ public sealed record TcuDiagnostics(
     IReadOnlyDictionary<int, (float K, bool Valid)> LearnedRatios,
     ShiftDecision LastDecision,
     int ShiftCount,
-    double LastShiftTime);
+    double LastShiftTime,
+    bool IsCruising = false,
+    bool IsRaceCarAutoDetected = false,
+    string CurrentCarName = "");
