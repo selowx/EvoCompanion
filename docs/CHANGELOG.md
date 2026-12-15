@@ -38,3 +38,4 @@
 - Docs Alignment: Added docs/assets/logo.svg and aligned README.md structure (centered logo header, for-the-badge pills, Features table, Mermaid architecture diagram, Repository Structure tree, Development & Build) with selowx/BeamNG.ModManager house style.
 - Release Workflow Fix: Marked non-suffixed version tags (e.g. v0.1.0) as full Latest releases instead of prereleases so they appear directly in the GitHub Releases sidebar.
 - README Polish: Replaced dense Features table with scannable per-module bulleted sections while keeping the centered logo header, Mermaid architecture diagram, and annotated structure tree consistent across EvoCompanion and BeamNG.ModManager.
+- Brand Logo & Windows Icon: Replaced speedometer placeholder with the AC EVO-inspired EVO+ rounded-square emblem across README.md (docs/assets/logo.png), WPF top bar (Assets/logo.png), and multi-resolution Windows executable/taskbar icon (Assets/app.ico).

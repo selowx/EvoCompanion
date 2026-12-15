@@ -5,7 +5,12 @@
     <UseWPF>true</UseWPF>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\logo.png" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\EvoCompanion.Core\EvoCompanion.Core.csproj" />
     <ProjectReference Include="..\EvoCompanion.UI.Abstractions\EvoCompanion.UI.Abstractions.csproj" />

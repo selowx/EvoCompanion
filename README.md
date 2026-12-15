@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/logo.svg" width="96" height="96" alt="EvoCompanion Logo" />
+<img src="docs/assets/logo.png" width="96" height="96" alt="EvoCompanion Logo" />
 
 # EvoCompanion
 

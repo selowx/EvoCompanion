@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:EvoCompanion.App.Shell"
         Title="EvoCompanion — Assetto Corsa EVO"
+        Icon="Assets/app.ico"
         Height="760"
         Width="1160"
         MinHeight="620"
@@ -27,25 +28,13 @@
             <DockPanel LastChildFill="True">
                 <!-- Left: Logo + Brand + Connection LED + Car Chip -->
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <!-- EvoCompanion geometric motorsport emblem (20x20) -->
-                    <Canvas Width="20" Height="20" Margin="0,0,8,0" VerticalAlignment="Center">
-                        <Path Data="M3,15 A8,8 0 1,1 17,15"
-                              Stroke="#ECEFF4"
-                              StrokeThickness="1.8"
-                              StrokeStartLineCap="Round"
-                              StrokeEndLineCap="Round" />
-                        <Path Data="M14.8,4.6 A8,8 0 0,1 17,15"
-                              Stroke="{StaticResource EvoRedBrush}"
-                              StrokeThickness="2.2"
-                              StrokeStartLineCap="Round"
-                              StrokeEndLineCap="Round" />
-                        <Line X1="10" Y1="11.5" X2="15.2" Y2="6.3"
-                              Stroke="{StaticResource EvoRedBrush}"
-                              StrokeThickness="1.8"
-                              StrokeStartLineCap="Round"
-                              StrokeEndLineCap="Round" />
-                        <Ellipse Width="3.2" Height="3.2" Canvas.Left="8.4" Canvas.Top="9.9" Fill="#ECEFF4" />
-                    </Canvas>
+                    <!-- EvoCompanion EVO+ emblem -->
+                    <Image Source="pack://application:,,,/Assets/logo.png"
+                           Width="24"
+                           Height="24"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Margin="0,0,9,0"
+                           VerticalAlignment="Center" />
 
                     <TextBlock Text="EVOCOMPANION"
                                FontSize="12.5"
