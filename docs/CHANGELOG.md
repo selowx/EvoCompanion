@@ -40,3 +40,4 @@
 - README Polish: Replaced dense Features table with scannable per-module bulleted sections while keeping the centered logo header, Mermaid architecture diagram, and annotated structure tree consistent across EvoCompanion and BeamNG.ModManager.
 - Brand Logo & Windows Icon: Replaced speedometer placeholder with the AC EVO-inspired EVO+ rounded-square emblem across README.md (docs/assets/logo.png), WPF top bar (Assets/logo.png), and multi-resolution Windows executable/taskbar icon (Assets/app.ico).
 - README Preview: Added live desktop screenshot (docs/assets/preview.png) below the centered hero header in README.md.
+- Mock Clock Fix & Live README Preview: Passed shared IClock into MockTelemetrySource so live Mock FFB peak stats match monotonic time, and refreshed docs/assets/preview.png with live populated Dashboard telemetry.

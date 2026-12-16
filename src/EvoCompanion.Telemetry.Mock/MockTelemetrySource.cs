@@ -1,5 +1,6 @@
 using EvoCompanion.Core.Bus;
 using EvoCompanion.Core.Telemetry;
+using EvoCompanion.Core.Timing;
 using EvoCompanion.Telemetry.Mock.Scenarios;
 
 namespace EvoCompanion.Telemetry.Mock;
@@ -10,6 +11,7 @@ public sealed class MockTelemetrySource : ITelemetrySource
 
     private readonly IScenario _scenario;
     private readonly double _physicsHz;
+    private readonly IClock? _clock;
     private TelemetryFrame _lastFrame = TelemetryFrame.Empty;
     private double _elapsed;
     private bool _sessionPublished;
@@ -17,10 +19,12 @@ public sealed class MockTelemetrySource : ITelemetrySource
     public MockTelemetrySource(
         IScenario scenario,
         int seed = 42,
-        double physicsHz = DefaultPhysicsHz)
+        double physicsHz = DefaultPhysicsHz,
+        IClock? clock = null)
     {
         _scenario = scenario ?? throw new ArgumentNullException(nameof(scenario));
         _physicsHz = physicsHz > 0 ? physicsHz : DefaultPhysicsHz;
+        _clock = clock;
         Drivetrain = new MockDrivetrain(seed);
     }
 
@@ -42,6 +46,13 @@ public sealed class MockTelemetrySource : ITelemetrySource
         _elapsed += dt;
         var input = _scenario.Evaluate(_elapsed, in _lastFrame);
         var frame = Drivetrain.Step(dt, in input, out var highRate);
+        if (_clock is not null)
+        {
+            var now = _clock.Now;
+            frame = frame with { Timestamp = now };
+            highRate = highRate with { Timestamp = now };
+        }
+
         _lastFrame = frame;
         hub.PushHighRate(in highRate);
         hub.Publish(frame);

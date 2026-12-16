@@ -59,7 +59,7 @@ public sealed class TelemetryService : IDisposable
             switch (settings.TelemetrySource)
             {
                 case TelemetrySourceKind.Mock:
-                    source = new MockTelemetrySource(ScenarioCatalog.Create(settings.MockScenario));
+                    source = new MockTelemetrySource(ScenarioCatalog.Create(settings.MockScenario), clock: _clock);
                     break;
                 case TelemetrySourceKind.Replay when !string.IsNullOrWhiteSpace(settings.ReplayPath) && File.Exists(settings.ReplayPath):
                     source = new ReplayTelemetrySource(settings.ReplayPath);
