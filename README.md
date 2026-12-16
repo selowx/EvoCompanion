@@ -14,6 +14,10 @@
 
 [Download](#installation) · [Features](#features) · [Architecture](#architecture) · [Repository Structure](#repository-structure) · [Build from Source](#development--build) · [Changelog](./docs/CHANGELOG.md)
 
+<br />
+
+<img src="docs/assets/preview.png" width="880" alt="EvoCompanion Desktop Preview" />
+
 </div>
 
 ---
