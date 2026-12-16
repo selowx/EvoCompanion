@@ -14,8 +14,9 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
     </Window.Resources>
 
-    <DockPanel>
-        <!-- 2px AC EVO racing-red top accent hairline -->
+    <Grid>
+        <DockPanel>
+            <!-- 2px AC EVO racing-red top accent hairline -->
         <Border DockPanel.Dock="Top" Height="2" Background="{StaticResource EvoRedBrush}" />
 
         <!-- Persistent 44px Top Telemetry & Safety Bar -->
@@ -940,5 +941,74 @@
                 </Grid>
             </DockPanel>
         </Grid>
-    </DockPanel>
+        </DockPanel>
+
+        <!-- Opening Splash Screen (matches BeamNG.ModManager entrance & exit motion) -->
+        <Grid x:Name="SplashOverlay"
+              Background="{StaticResource AppBgBrush}"
+              Panel.ZIndex="100"
+              IsHitTestVisible="True">
+            <!-- 2px AC EVO racing-red top accent hairline -->
+            <Border Height="2"
+                    VerticalAlignment="Top"
+                    Background="{StaticResource EvoRedBrush}" />
+
+            <StackPanel x:Name="SplashContent"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        RenderTransformOrigin="0.5,0.5"
+                        Opacity="0">
+                <StackPanel.RenderTransform>
+                    <ScaleTransform x:Name="SplashScale" ScaleX="0.84" ScaleY="0.84" />
+                </StackPanel.RenderTransform>
+
+                <!-- Brand Lockup: EVO+ emblem + Evo (white bold) + Companion (racing-red bold italic) -->
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <Image Source="pack://application:,,,/Assets/logo.png"
+                           Width="52"
+                           Height="52"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Margin="0,0,14,0"
+                           VerticalAlignment="Center" />
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Evo"
+                                   FontFamily="Segoe UI"
+                                   FontSize="42"
+                                   FontWeight="Bold"
+                                   Foreground="#FFFFFF"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="Companion"
+                                   FontFamily="Segoe UI"
+                                   FontSize="42"
+                                   FontWeight="Bold"
+                                   FontStyle="Italic"
+                                   Foreground="{StaticResource EvoRedBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="1,0,0,0" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Sweeping 2px Progress Bar -->
+                <Border Width="256"
+                        Height="2"
+                        Background="#222733"
+                        Margin="0,24,0,0"
+                        ClipToBounds="True"
+                        HorizontalAlignment="Center">
+                    <Border x:Name="SplashBar"
+                            Width="128"
+                            Height="2"
+                            HorizontalAlignment="Left"
+                            Background="{StaticResource EvoRedBrush}">
+                        <Border.RenderTransform>
+                            <TranslateTransform x:Name="SplashBarTranslate" X="-128" />
+                        </Border.RenderTransform>
+                    </Border>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </Grid>
 </Window>
