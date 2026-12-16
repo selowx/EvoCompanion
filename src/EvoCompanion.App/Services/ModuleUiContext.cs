@@ -48,12 +48,46 @@ public sealed class ModuleUiContext : IModuleUiContext
         return merged.Deserialize<T>(JsonConfigStore.DefaultOptions) ?? new T();
     }
 
+    private static readonly HashSet<string> PreservedCarRuntimeKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "learnedRatios",
+        "recommendedGainPct",
+        "lastP99",
+        "lastClipFrac",
+        "updatedUtc"
+    };
+
     public void SaveSettings<T>(string section, T value, SettingsScope scope = SettingsScope.Global) where T : class
     {
         var node = SettingsLayering.ToJsonObject(value);
         if (scope == SettingsScope.Global)
         {
             _saveGlobalSection(section, node);
+
+            // Keep any already-overridden user keys in the active car profile in sync so global UI edits
+            // are never silently shadowed by a prior per-car save or PersistCarStats (e.g. currentGainPct).
+            if (_profileManager.CurrentProfile?.Modules[section] is JsonObject existingCarSection)
+            {
+                var updatedCarSection = new JsonObject();
+                var changed = false;
+                foreach (var kv in existingCarSection)
+                {
+                    if (!PreservedCarRuntimeKeys.Contains(kv.Key) && node.ContainsKey(kv.Key))
+                    {
+                        updatedCarSection[kv.Key] = node[kv.Key]?.DeepClone();
+                        changed = true;
+                    }
+                    else
+                    {
+                        updatedCarSection[kv.Key] = kv.Value?.DeepClone();
+                    }
+                }
+
+                if (changed)
+                {
+                    _profileManager.SetCarSection(section, updatedCarSection);
+                }
+            }
         }
         else
         {

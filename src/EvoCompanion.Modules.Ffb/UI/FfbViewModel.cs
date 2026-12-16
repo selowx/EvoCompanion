@@ -225,7 +225,11 @@ public sealed partial class FfbViewModel : ObservableObject, IDisposable
         }).Clamp();
 
         _ctx.SaveSettings(FfbModule.ModuleId, updated, scope);
-        ApplyToProperties(updated);
+        if (!isAuto)
+        {
+            ApplyToProperties(updated);
+        }
+
         StatusMessage = isAuto
             ? "Saved."
             : scope == SettingsScope.Global

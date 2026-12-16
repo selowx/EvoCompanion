@@ -295,15 +295,17 @@ public sealed class FfbModule : IModule
             return;
         }
 
+        var previousGainPct = _settings.CurrentGainPct;
         _settings = _ctx.Settings.Get<FfbSettings>(ModuleId).Clamp();
         _clipMonitor.Configure(_settings.FfbScale, _settings.ClipThreshold);
         if (resetSessionGain)
         {
             _nudger.InitializeGain(_settings.CurrentGainPct);
         }
-        else
+        else if (MathF.Abs(_settings.CurrentGainPct - previousGainPct) >= 0.05f)
         {
             _nudger.SyncExternalGain(_settings.CurrentGainPct);
+            _advisor.Reset();
         }
     }
 

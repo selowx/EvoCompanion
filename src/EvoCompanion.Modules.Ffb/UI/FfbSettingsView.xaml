@@ -62,27 +62,27 @@
 
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Current In-Game Gain (%)" VerticalAlignment="Center" Foreground="#A3ACB9"
                                    ToolTip="Current FFB gain percentage in AC EVO. Updated automatically when Auto-sync is enabled." />
-                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding CurrentGainPct}" FontFamily="Cascadia Mono, Consolas" Margin="0,3"
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding CurrentGainPct, UpdateSourceTrigger=PropertyChanged, Delay=400}" FontFamily="Cascadia Mono, Consolas" Margin="0,3"
                                  ToolTip="Current AC EVO per-car FFB gain (%)." />
 
                         <TextBlock Grid.Row="0" Grid.Column="3" Text="Clipping Threshold (%)" VerticalAlignment="Center" Foreground="#A3ACB9"
                                    ToolTip="FFB load percentage treated as clipping by the meter and Auto-Gain advisor (default 95%)." />
-                        <TextBox Grid.Row="0" Grid.Column="4" Text="{Binding ClipThresholdPercent}" FontFamily="Cascadia Mono, Consolas" Margin="0,3" Width="90" HorizontalAlignment="Left"
+                        <TextBox Grid.Row="0" Grid.Column="4" Text="{Binding ClipThresholdPercent, UpdateSourceTrigger=PropertyChanged, Delay=400}" FontFamily="Cascadia Mono, Consolas" Margin="0,3" Width="90" HorizontalAlignment="Left"
                                  ToolTip="Clipping threshold percentage (50–100%, default 95%)." />
 
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Gain Limits (%)" VerticalAlignment="Center" Foreground="#A3ACB9"
                                    ToolTip="Minimum and maximum FFB gain percentage that Auto-Adjust is allowed to target (default 20% to 150%)." />
                         <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBox Text="{Binding GainMinPct}" Width="66" FontFamily="Cascadia Mono, Consolas"
+                            <TextBox Text="{Binding GainMinPct, UpdateSourceTrigger=PropertyChanged, Delay=400}" Width="66" FontFamily="Cascadia Mono, Consolas"
                                      ToolTip="Minimum FFB gain % limit (default 20%)." />
                             <TextBlock Text="to" Margin="8,0" VerticalAlignment="Center" Foreground="#737D8F" />
-                            <TextBox Text="{Binding GainMaxPct}" Width="66" FontFamily="Cascadia Mono, Consolas"
+                            <TextBox Text="{Binding GainMaxPct, UpdateSourceTrigger=PropertyChanged, Delay=400}" Width="66" FontFamily="Cascadia Mono, Consolas"
                                      ToolTip="Maximum FFB gain % limit (default 150%)." />
                         </StackPanel>
 
                         <TextBlock Grid.Row="1" Grid.Column="3" Text="Hotkey Step (%/tap)" VerticalAlignment="Center" Foreground="#A3ACB9"
                                    ToolTip="How much one press of your AC EVO FFB Gain + / - key changes in-game gain (default 1%). Use the Calibration Wizard below if unsure." />
-                        <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding StepPctPerPress}" FontFamily="Cascadia Mono, Consolas" Margin="0,3" Width="90" HorizontalAlignment="Left"
+                        <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding StepPctPerPress, UpdateSourceTrigger=PropertyChanged, Delay=400}" FontFamily="Cascadia Mono, Consolas" Margin="0,3" Width="90" HorizontalAlignment="Left"
                                  ToolTip="Gain change per hotkey press in % (default 1%)." />
                     </Grid>
                 </StackPanel>

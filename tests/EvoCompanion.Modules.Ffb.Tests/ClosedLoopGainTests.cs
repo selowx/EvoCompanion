@@ -242,6 +242,69 @@ public sealed class ClosedLoopGainTests
         Assert.Equal(0, diag2.AcceptedSamples);
     }
 
+    [Fact]
+    public void FfbModule_ManualCurrentGainSettingsEdit_UpdatesDiagnosticsAndClearsStaleRecommendation()
+    {
+        var settings = new FfbSettings { AutoSyncCarFfbGain = false, CurrentGainPct = 100.0f, MinAcceptedSeconds = 5.0 };
+        var root = new JsonObject
+        {
+            [FfbModule.ModuleId] = SettingsLayering.ToJsonObject(settings)
+        };
+        var settingsView = new LayeredSettingsView(() => root, () => null);
+        var clock = new ManualClock(0.0);
+        var hub = new TelemetryHub();
+        var diagHub = new DiagnosticsHub(clock);
+        var host = new ModuleHost(
+            clock,
+            hub,
+            _ => new LoopbackFfbSink(_ => { }),
+            diagHub,
+            settingsView,
+            new RecordingSettingsWriter(),
+            NullLoggerFactory.Instance);
+        host.Add(new FfbModule());
+        host.StartAll();
+
+        // Feed enough clean driving to generate a recommendation at 100%
+        long seq = 0;
+        for (var i = 0; i < 160; i++)
+        {
+            var t = i * 0.05;
+            clock.Set(t);
+            for (var sub = 0; sub < 5; sub++)
+            {
+                var hr = new HighRateSample(t + sub * 0.01, ++seq, 0.55f, LatG: 0.8f, LongG: 0f, VertG: 0f, SpeedKmh: 110f, Brake: 0f);
+                hub.PushHighRate(in hr);
+            }
+
+            hub.Publish(TelemetryFrame.Empty with
+            {
+                Sequence = seq,
+                Timestamp = t,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                SpeedKmh = 110f,
+                LatG = 0.8f
+            });
+            host.Tick();
+        }
+
+        Assert.True(diagHub.TryGet<FfbDiagnostics>(FfbModule.ModuleId, out var before) && before is not null);
+        Assert.Equal(100.0f, before.CurrentGainPct, 2);
+        Assert.NotNull(before.Recommendation);
+
+        // User edits CurrentGainPct to 75% in settings -> live diagnostics must update immediately and drop stale rec
+        root[FfbModule.ModuleId] = SettingsLayering.ToJsonObject(settings with { CurrentGainPct = 75.0f });
+        settingsView.Invalidate();
+        clock.Advance(0.05);
+        host.Tick();
+
+        Assert.True(diagHub.TryGet<FfbDiagnostics>(FfbModule.ModuleId, out var after) && after is not null);
+        Assert.Equal(75.0f, after.CurrentGainPct, 2);
+        Assert.NotNull(after.Recommendation);
+        Assert.Equal(75.0f, after.Recommendation.CurrentGainPct, 2);
+    }
+
     private sealed class LoopbackFfbSink : IActionSink
     {
         private readonly Action<float> _onGainDelta;
