@@ -19,7 +19,7 @@ public sealed partial class FfbViewModel : ObservableObject, IDisposable
 
     private static readonly HashSet<string> AutoSaveProperties = new(StringComparer.Ordinal)
     {
-        nameof(FfbScale), nameof(SignalIsPostGain), nameof(ClipThreshold), nameof(VertGBaseline),
+        nameof(FfbScale), nameof(SignalIsPostGain), nameof(ClipThresholdPercent), nameof(VertGBaseline),
         nameof(ActiveLoadGateEnabled), nameof(AutoSyncCarFfbGain),
         nameof(CurrentGainPct), nameof(NudgerEnabled), nameof(StraightLineNudgeEnabled),
         nameof(StepPctPerPress), nameof(GainMinPct), nameof(GainMaxPct), nameof(Notes)
@@ -54,7 +54,7 @@ public sealed partial class FfbViewModel : ObservableObject, IDisposable
     // Settings
     [ObservableProperty] private float _ffbScale = 1.0f;
     [ObservableProperty] private bool _signalIsPostGain = true;
-    [ObservableProperty] private float _clipThreshold = 0.95f;
+    [ObservableProperty] private float _clipThresholdPercent = 95.0f;
     [ObservableProperty] private float _vertGBaseline;
     [ObservableProperty] private bool _activeLoadGateEnabled = true;
     [ObservableProperty] private bool _autoSyncCarFfbGain = true;
@@ -186,7 +186,7 @@ public sealed partial class FfbViewModel : ObservableObject, IDisposable
         {
             FfbScale = s.FfbScale;
             SignalIsPostGain = s.SignalIsPostGain;
-            ClipThreshold = s.ClipThreshold;
+            ClipThresholdPercent = MathF.Round(s.ClipThreshold * 100.0f, 1);
             VertGBaseline = s.VertGBaseline;
             ActiveLoadGateEnabled = s.ActiveLoadGateEnabled;
             AutoSyncCarFfbGain = s.AutoSyncCarFfbGain;
@@ -211,7 +211,7 @@ public sealed partial class FfbViewModel : ObservableObject, IDisposable
         {
             FfbScale = FfbScale,
             SignalIsPostGain = SignalIsPostGain,
-            ClipThreshold = ClipThreshold,
+            ClipThreshold = Math.Clamp(ClipThresholdPercent / 100.0f, 0.50f, 1.00f),
             VertGBaseline = VertGBaseline,
             ActiveLoadGateEnabled = ActiveLoadGateEnabled,
             AutoSyncCarFfbGain = AutoSyncCarFfbGain,

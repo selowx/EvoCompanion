@@ -545,7 +545,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 $"Peak {ffbDiag.PeakHold * 100f:F0}% · Clip {ffbDiag.ClipFrac5s * 100f:F1}%");
             FfbLiveDetailText = string.Create(
                 CultureInfo.InvariantCulture,
-                $"Gain {ffbDiag.CurrentGainPct:F0}% · Nudger {ffbDiag.NudgerState}");
+                $"Gain {ffbDiag.CurrentGainPct:F0}% · Auto-Adjust: {ffbDiag.NudgerState}");
         }
 
         if (IsSetupSelected && (++_readinessTickCounter % 15 == 0))

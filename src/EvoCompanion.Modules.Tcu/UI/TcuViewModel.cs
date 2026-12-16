@@ -42,12 +42,39 @@ public sealed partial class TcuViewModel : ObservableObject, IDisposable
     public TcuViewModel(IModuleUiContext ctx)
     {
         _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
-        Modes = Enum.GetValues<TcuMode>();
-        CarPolicies = Enum.GetValues<CarTcuPolicy>();
-        OutputModes = Enum.GetValues<TcuOutputMode>();
-        HShifterModes = Enum.GetValues<HShifterMode>();
-        YieldResumeModes = Enum.GetValues<YieldResumeMode>();
-        PrndNeutralBehaviors = Enum.GetValues<PrndNeutralBehavior>();
+        Modes =
+        [
+            new(TcuMode.Comfort, "Comfort"),
+            new(TcuMode.Sport, "Sport"),
+            new(TcuMode.Track, "Track")
+        ];
+        CarPolicies =
+        [
+            new(CarTcuPolicy.AutoDetect, "Auto-detect road cars"),
+            new(CarTcuPolicy.AlwaysEnable, "Always enable"),
+            new(CarTcuPolicy.AlwaysDisable, "Always disable")
+        ];
+        OutputModes =
+        [
+            new(TcuOutputMode.Sequential, "Sequential (Shift Up / Down)"),
+            new(TcuOutputMode.DirectSlot, "Direct Gear Slots (vJoy 1–8)")
+        ];
+        HShifterModes =
+        [
+            new(HShifterMode.Off, "Off"),
+            new(HShifterMode.AutoYield, "Auto-Pause when Gate Used"),
+            new(HShifterMode.Prnd, "PRND Selector")
+        ];
+        YieldResumeModes =
+        [
+            new(YieldResumeMode.AutoNeutral, "Resume in Neutral"),
+            new(YieldResumeMode.Toggle, "Resume with Manual Toggle")
+        ];
+        PrndNeutralBehaviors =
+        [
+            new(PrndNeutralBehavior.HoldLast, "Hold Last Mode"),
+            new(PrndNeutralBehavior.Neutral, "Shift to Neutral")
+        ];
 
         _autoSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _autoSaveTimer.Tick += (_, _) =>
@@ -65,12 +92,12 @@ public sealed partial class TcuViewModel : ObservableObject, IDisposable
 
     public event Action<TcuDiagnostics>? DiagnosticsUpdated;
 
-    public TcuMode[] Modes { get; }
-    public CarTcuPolicy[] CarPolicies { get; }
-    public TcuOutputMode[] OutputModes { get; }
-    public HShifterMode[] HShifterModes { get; }
-    public YieldResumeMode[] YieldResumeModes { get; }
-    public PrndNeutralBehavior[] PrndNeutralBehaviors { get; }
+    public SelectOption<TcuMode>[] Modes { get; }
+    public SelectOption<CarTcuPolicy>[] CarPolicies { get; }
+    public SelectOption<TcuOutputMode>[] OutputModes { get; }
+    public SelectOption<HShifterMode>[] HShifterModes { get; }
+    public SelectOption<YieldResumeMode>[] YieldResumeModes { get; }
+    public SelectOption<PrndNeutralBehavior>[] PrndNeutralBehaviors { get; }
 
     // Settings properties
     [ObservableProperty] private TcuMode _selectedMode = TcuMode.Comfort;

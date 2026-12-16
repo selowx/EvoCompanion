@@ -58,7 +58,7 @@
                     </Border>
 
                     <TextBlock Text="1. Bind Cancel Left and Cancel Right outputs to the keys AC EVO uses for Left/Right indicators." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
-                    <TextBlock Text="2. Turn the wheel past the Arm Angle (50°) to arm self-cancel." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="2. Turn the wheel past the Minimum Turn Angle (50°) to arm self-cancel." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
                     <TextBlock Text="3. Straighten back past 18° to cancel automatically — hazard lights are never cancelled." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
@@ -87,7 +87,7 @@
 
                     <TextBlock Text="1. Enable the FFB Clip Bar in HUD Overlays or open FFB Helpers → Diagnostics." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
                     <TextBlock Text="2. Drive a few clean laps — crashes, kerbs, and straightaways are filtered out automatically." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
-                    <TextBlock Text="3. Apply the recommended Gain % in AC EVO (or enable the Hotkey Nudger and bind FFB Gain +/-)." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
+                    <TextBlock Text="3. Apply the recommended Gain % in AC EVO (or enable Auto-Adjust In-Game FFB Gain and bind FFB Gain +/-)." FontSize="12" Foreground="#C8D1DF" Margin="0,2" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
@@ -96,7 +96,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="12" />
-                    <ColumnDefinition Width="355" />
+                    <ColumnDefinition Width="380" />
                 </Grid.ColumnDefinitions>
 
                 <Border Grid.Column="0" Style="{StaticResource PanelCardStyle}">
@@ -118,19 +118,21 @@
 
                 <Border Grid.Column="2" Style="{StaticResource PanelCardStyle}">
                     <StackPanel>
-                        <TextBlock Text="TELEMETRY MODE" Style="{StaticResource SectionEyebrowText}" />
+                        <TextBlock Text="CONNECTION MODE" Style="{StaticResource SectionEyebrowText}" />
                         <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                            <ComboBox Width="105"
+                            <ComboBox Width="130"
                                       ItemsSource="{Binding TelemetrySources}"
-                                      SelectedItem="{Binding SelectedTelemetrySource}"
+                                      DisplayMemberPath="Label"
+                                      SelectedValuePath="Value"
+                                      SelectedValue="{Binding SelectedTelemetrySource}"
                                       Margin="0,0,8,0"
-                                      ToolTip="AcEvo reads live game telemetry. Mock simulates driving offline for testing overlays." />
-                            <ComboBox Width="120"
+                                      ToolTip="Live (AC EVO) reads real game telemetry. Offline Demo simulates driving for testing overlays without the game open." />
+                            <ComboBox Width="115"
                                       Visibility="{Binding IsMockSelected, Converter={StaticResource BoolToVis}}"
                                       ItemsSource="{Binding MockScenarios}"
                                       SelectedItem="{Binding SelectedMockScenario}"
                                       Margin="0,0,8,0"
-                                      ToolTip="Offline mock scenario." />
+                                      ToolTip="Offline demo driving scenario." />
                             <Button Content="Apply" Command="{Binding ApplyTelemetrySourceCommand}" />
                         </StackPanel>
                         <TextBlock Text="{Binding WizardStatus}" Foreground="#3BD671" FontSize="11.5" Margin="0,8,0,0" />

@@ -12,6 +12,7 @@ using EvoCompanion.Modules.Ffb.Logic;
 using EvoCompanion.Modules.Tcu;
 using EvoCompanion.Modules.Tcu.Logic;
 using EvoCompanion.Telemetry.Mock.Scenarios;
+using EvoCompanion.UI.Abstractions;
 
 namespace EvoCompanion.App.Shell;
 
@@ -32,7 +33,11 @@ public sealed partial class FirstRunWizardViewModel : ObservableObject
         _notify = notify ?? throw new ArgumentNullException(nameof(notify));
         _openBindings = openBindings ?? throw new ArgumentNullException(nameof(openBindings));
 
-        TelemetrySources = [TelemetrySourceKind.AcEvo, TelemetrySourceKind.Mock];
+        TelemetrySources =
+        [
+            new(TelemetrySourceKind.AcEvo, "Live (AC EVO)"),
+            new(TelemetrySourceKind.Mock, "Offline Demo")
+        ];
         MockScenarios = ScenarioCatalog.Names;
 
         _selectedTelemetrySource = _app.AppSettings.TelemetrySource == TelemetrySourceKind.Mock
@@ -44,7 +49,7 @@ public sealed partial class FirstRunWizardViewModel : ObservableObject
         RefreshReadiness();
     }
 
-    public TelemetrySourceKind[] TelemetrySources { get; }
+    public SelectOption<TelemetrySourceKind>[] TelemetrySources { get; }
     public IReadOnlyList<string> MockScenarios { get; }
     public ObservableCollection<string> DetectedDevices { get; } = [];
 
@@ -141,12 +146,12 @@ public sealed partial class FirstRunWizardViewModel : ObservableObject
         {
             if (!HasInput(inputs, IndicatorTracker.LeftInputId))
             {
-                blinkerMissing.Add("Left Indicator input (Shadow mode)");
+                blinkerMissing.Add("Left Indicator input (Button Tracking mode)");
             }
 
             if (!HasInput(inputs, IndicatorTracker.RightInputId))
             {
-                blinkerMissing.Add("Right Indicator input (Shadow mode)");
+                blinkerMissing.Add("Right Indicator input (Button Tracking mode)");
             }
         }
 
@@ -228,8 +233,8 @@ public sealed partial class FirstRunWizardViewModel : ObservableObject
         };
         _app.UpdateAppSettings(updated, restartTelemetry: true);
         WizardStatus = SelectedTelemetrySource == TelemetrySourceKind.Mock
-            ? $"Switched to Mock ({SelectedMockScenario})."
-            : "Switched to AC EVO live telemetry.";
+            ? $"Switched to Offline Demo ({SelectedMockScenario})."
+            : "Switched to Live (AC EVO) telemetry.";
         _notify(WizardStatus);
     }
 

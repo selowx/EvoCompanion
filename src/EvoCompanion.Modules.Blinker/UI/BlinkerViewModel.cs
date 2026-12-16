@@ -35,8 +35,18 @@ public sealed partial class BlinkerViewModel : ObservableObject, IDisposable
     public BlinkerViewModel(IModuleUiContext ctx)
     {
         _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
-        SteerSourceModes = Enum.GetValues<SteerSourceMode>();
-        TrackingSourceModes = Enum.GetValues<TrackingSourceMode>();
+        SteerSourceModes =
+        [
+            new(SteerSourceMode.Auto, "Auto (Recommended)"),
+            new(SteerSourceMode.Telemetry, "Game Steering Telemetry"),
+            new(SteerSourceMode.Hardware, "Wheel Hardware Axis")
+        ];
+        TrackingSourceModes =
+        [
+            new(TrackingSourceMode.Auto, "Auto (Recommended)"),
+            new(TrackingSourceMode.Telemetry, "Game Telemetry Only"),
+            new(TrackingSourceMode.Shadow, "Button Tracking Only")
+        ];
 
         _autoSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _autoSaveTimer.Tick += (_, _) =>
@@ -52,8 +62,8 @@ public sealed partial class BlinkerViewModel : ObservableObject, IDisposable
         _timer.Start();
     }
 
-    public SteerSourceMode[] SteerSourceModes { get; }
-    public TrackingSourceMode[] TrackingSourceModes { get; }
+    public SelectOption<SteerSourceMode>[] SteerSourceModes { get; }
+    public SelectOption<TrackingSourceMode>[] TrackingSourceModes { get; }
 
     // Settings
     [ObservableProperty] private float _armDeg = 50.0f;

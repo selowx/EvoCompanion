@@ -27,70 +27,68 @@
             <!-- ESSENTIALS -->
             <Border Background="#12151C" BorderBrush="#242934" BorderThickness="1" CornerRadius="3" Padding="14,12" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="SELF-CANCELLING THRESHOLDS &amp; COMFORT MODE" FontSize="10.5" FontWeight="Bold" Foreground="#737D8F" Margin="0,0,0,10" />
+                    <TextBlock Text="SELF-CANCELLING &amp; LANE-CHANGE AUTO-CANCEL" FontSize="10.5" FontWeight="Bold" Foreground="#737D8F" Margin="0,0,0,10" />
 
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="210" />
+                            <ColumnDefinition Width="220" />
                             <ColumnDefinition Width="230" />
                             <ColumnDefinition Width="65" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="34" />
                             <RowDefinition Height="34" />
-                            <RowDefinition Height="34" />
-                            <RowDefinition Height="34" />
                         </Grid.RowDefinitions>
 
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Arm Angle (deg)" VerticalAlignment="Center" Foreground="#A3ACB9"
-                                   ToolTip="Steering angle in the blinker's direction required to arm auto-cancel (900° baseline). Default: 50°." />
-                        <Slider Grid.Row="0" Grid.Column="1" Minimum="20" Maximum="140" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding ArmDeg}" />
-                        <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding ArmDeg}" FontFamily="Cascadia Mono, Consolas" Margin="8,3,0,3" />
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Minimum Turn Angle (°)" VerticalAlignment="Center" Foreground="#A3ACB9"
+                                   ToolTip="How far you must turn the steering wheel in the blinker's direction before auto-cancel arms (900° wheel baseline, default 50°)." />
+                        <Slider Grid.Row="0" Grid.Column="1" Minimum="20" Maximum="140" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding ArmDeg}"
+                                ToolTip="Turn angle required to arm self-cancel (default 50°)." />
+                        <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding ArmDeg}" FontFamily="Cascadia Mono, Consolas" Margin="8,3,0,3"
+                                 ToolTip="Minimum turn angle in degrees (20°–140°)." />
 
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Return Cancel Angle (deg)" VerticalAlignment="Center" Foreground="#A3ACB9"
-                                   ToolTip="Once armed, emits cancel when the steering wheel unwinds inside this angle toward center. Default: 18°." />
-                        <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="60" TickFrequency="2" IsSnapToTickEnabled="True" Value="{Binding ReturnDeg}" />
-                        <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding ReturnDeg}" FontFamily="Cascadia Mono, Consolas" Margin="8,3,0,3" />
-
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Tracking Source" VerticalAlignment="Center" Foreground="#A3ACB9"
-                                   ToolTip="Auto uses AC EVO native indicator telemetry (recommended), falling back to button Shadow tracking if unavailable." />
-                        <ComboBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{Binding TrackingSourceModes}" SelectedItem="{Binding TrackingSource}" Margin="0,3" />
-
-                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Steering Source" VerticalAlignment="Center" Foreground="#A3ACB9"
-                                   ToolTip="Auto uses AC EVO live steering degrees first, falling back to your hardware wheel axis." />
-                        <ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{Binding SteerSourceModes}" SelectedItem="{Binding SteerSource}" Margin="0,3" />
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Straighten Angle to Cancel (°)" VerticalAlignment="Center" Foreground="#A3ACB9"
+                                   ToolTip="Once armed, automatically cancels the blinker when you straighten the wheel back inside this angle toward center (default 18°)." />
+                        <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="60" TickFrequency="2" IsSnapToTickEnabled="True" Value="{Binding ReturnDeg}"
+                                ToolTip="Straightening angle that triggers cancel (default 18°)." />
+                        <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding ReturnDeg}" FontFamily="Cascadia Mono, Consolas" Margin="8,3,0,3"
+                                 ToolTip="Cancel angle in degrees (0°–60°)." />
                     </Grid>
 
                     <CheckBox Content="Scale angles with car steering lock"
                               IsChecked="{Binding ScaleWithLock}" Margin="0,4"
-                              ToolTip="Scales thresholds proportionally for quicker race-car racks (auto-estimated live from AC EVO steering telemetry)." />
-                    <CheckBox Content="Comfort lane-change auto-cancel"
+                              ToolTip="Automatically adjusts the turn and cancel angles for cars with quicker steering racks (auto-detected from AC EVO)." />
+                    <CheckBox Content="Lane-Change Auto-Cancel"
                               IsChecked="{Binding ComfortEnabled}" Margin="0,6,0,8"
-                              ToolTip="Cancels a gentle lane-change signal after Comfort Duration when activated above Comfort Min Speed and steering returns near center." />
+                              ToolTip="Automatically cancels a quick lane-change blinker after the timer expires when driving above Min Speed and steering stays near center." />
 
                     <Grid Margin="20,0,0,0">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="190" />
-                            <ColumnDefinition Width="120" />
-                            <ColumnDefinition Width="20" />
-                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="100" />
+                            <ColumnDefinition Width="24" />
+                            <ColumnDefinition Width="140" />
                             <ColumnDefinition Width="100" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="Comfort Duration (s)" VerticalAlignment="Center" Foreground="#A3ACB9" />
-                        <TextBox Grid.Column="1" Text="{Binding ComfortDuration}" FontFamily="Cascadia Mono, Consolas" />
-                        <TextBlock Grid.Column="3" Text="Comfort Min Speed (km/h)" VerticalAlignment="Center" Foreground="#A3ACB9" />
-                        <TextBox Grid.Column="4" Text="{Binding ComfortMinSpeed}" FontFamily="Cascadia Mono, Consolas" />
+                        <TextBlock Grid.Column="0" Text="Cancel After (s)" VerticalAlignment="Center" Foreground="#A3ACB9"
+                                   ToolTip="Seconds before a lane-change blinker cancels itself when you don't make a full turn (default 3.0 s)." />
+                        <TextBox Grid.Column="1" Text="{Binding ComfortDuration}" FontFamily="Cascadia Mono, Consolas"
+                                 ToolTip="Lane-change auto-cancel duration in seconds (default 3.0 s)." />
+                        <TextBlock Grid.Column="3" Text="Min Speed (km/h)" VerticalAlignment="Center" Foreground="#A3ACB9"
+                                   ToolTip="Lane-change auto-cancel only runs above this speed so stationary or slow turns never cancel early (default 50 km/h)." />
+                        <TextBox Grid.Column="4" Text="{Binding ComfortMinSpeed}" FontFamily="Cascadia Mono, Consolas"
+                                 ToolTip="Minimum speed in km/h for lane-change auto-cancel (default 50 km/h)." />
                     </Grid>
                 </StackPanel>
             </Border>
 
-            <!-- COLLAPSIBLE: Advanced Steering & Debounce -->
-            <Expander Header="Advanced Steering Lock, Dwell &amp; Debounce Timing" IsExpanded="False" Margin="0,0,0,10">
+            <!-- COLLAPSIBLE: Advanced Detection, Steering Lock & Timing -->
+            <Expander Header="Advanced Detection, Steering Lock &amp; Timing" IsExpanded="False" Margin="0,0,0,10">
                 <StackPanel>
                     <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="220" />
-                            <ColumnDefinition Width="180" />
+                            <ColumnDefinition Width="230" />
+                            <ColumnDefinition Width="240" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="32" />
@@ -100,25 +98,30 @@
                             <RowDefinition Height="32" />
                         </Grid.RowDefinitions>
 
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Arm Dwell (s)" VerticalAlignment="Center" Foreground="#A3ACB9" />
-                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ArmDwell}" Margin="0,2" />
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Indicator Detection" VerticalAlignment="Center" Foreground="#A3ACB9"
+                                   ToolTip="Auto reads AC EVO's live turn-signal telemetry (recommended) and falls back to tracking your button presses if unavailable." />
+                        <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding TrackingSourceModes}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding TrackingSource}" Margin="0,2" />
 
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Wheel Rotation (global deg)" VerticalAlignment="Center" Foreground="#A3ACB9" />
-                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding WheelRotationDeg}" Margin="0,2" />
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Steering Input Source" VerticalAlignment="Center" Foreground="#A3ACB9"
+                                   ToolTip="Auto uses AC EVO's live steering angle first (recommended), falling back to your physical wheel hardware axis if needed." />
+                        <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding SteerSourceModes}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SteerSource}" Margin="0,2" />
 
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Car Steer Lock (blank = auto)" VerticalAlignment="Center" Foreground="#A3ACB9" />
-                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding SteerLockDegText}" Margin="0,2" />
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Wheel Rotation (deg)" VerticalAlignment="Center" Foreground="#A3ACB9"
+                                   ToolTip="Your steering wheel's full lock-to-lock rotation (e.g. 900° or 1080°). Used only when reading your wheel hardware axis directly." />
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding WheelRotationDeg}" Margin="0,2" />
 
-                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Cancel Cooldown (s)" VerticalAlignment="Center" Foreground="#A3ACB9" />
-                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Cooldown}" Margin="0,2" />
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Car Steering Lock (blank = auto)" VerticalAlignment="Center" Foreground="#A3ACB9"
+                                   ToolTip="Optional manual lock-to-lock steering angle for the current car. Leave blank to auto-detect from AC EVO." />
+                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding SteerLockDegText}" Margin="0,2" />
 
-                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Confirm Timeout (s)" VerticalAlignment="Center" Foreground="#A3ACB9" />
-                        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding ConfirmTimeout}" Margin="0,2" />
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Cancel Cooldown (s)" VerticalAlignment="Center" Foreground="#A3ACB9"
+                                   ToolTip="Minimum pause after cancelling a blinker before another cancel press can be sent (prevents accidental double-toggles)." />
+                        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Cooldown}" Margin="0,2" />
                     </Grid>
 
-                    <CheckBox Content="Hazard blocks Left/Right shadow toggles"
+                    <CheckBox Content="Ignore Left/Right button tracking while Hazards are on"
                               IsChecked="{Binding HazardBlocksLR}" Margin="0,4"
-                              ToolTip="In Shadow fallback mode, ignores Left/Right button presses while Hazard lights are active." />
+                              ToolTip="In Button Tracking fallback mode, ignores Left/Right presses while Hazard lights are active so hazard state stays in sync." />
                 </StackPanel>
             </Expander>
 

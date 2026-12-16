@@ -70,8 +70,6 @@ public sealed class TcuModule : IModule
             registrar.DeclareAction(new LogicalActionDef($"tcu.slot_{g}", $"Gear Slot {g}", ActionKind.Hold));
         }
 
-        registrar.DeclareAction(new LogicalActionDef("tcu.clutch_axis", "Virtual Clutch Axis (Experimental)", ActionKind.Axis));
-
         registrar.DeclareSettings<TcuSettings>(ModuleId);
     }
 

@@ -32,7 +32,7 @@ public sealed class BlinkerModule : IModule
         r.DeclareInput(new LogicalInputDef(IndicatorTracker.LeftInputId, "Left Indicator Button", InputKind.Button));
         r.DeclareInput(new LogicalInputDef(IndicatorTracker.RightInputId, "Right Indicator Button", InputKind.Button));
         r.DeclareInput(new LogicalInputDef(IndicatorTracker.HazardInputId, "Hazard Lights Button", InputKind.Button));
-        r.DeclareInput(new LogicalInputDef(IndicatorTracker.ResyncInputId, "Resync Indicator Shadow", InputKind.Button));
+        r.DeclareInput(new LogicalInputDef(IndicatorTracker.ResyncInputId, "Reset Blinker State", InputKind.Button));
         r.DeclareInput(new LogicalInputDef(SteeringAngleProvider.SteerAxisInputId, "Hardware Steering Axis", InputKind.Axis));
 
         r.DeclareAction(new LogicalActionDef(CancelLeftActionId, "Cancel Left Indicator", ActionKind.Pulse, 60));
