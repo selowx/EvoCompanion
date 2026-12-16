@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using EvoCompanion.App.Overlay;
@@ -12,7 +13,6 @@ public partial class MainWindow : Window
     private const double SplashExitSeconds = 0.48;
 
     private readonly DispatcherTimer _splashExitTimer;
-    private Storyboard? _barStoryboard;
     private bool _splashExiting;
 
     public MainWindow()
@@ -33,7 +33,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _splashExitTimer.Stop();
-            _barStoryboard?.Stop(this);
+            SplashBarTranslate.BeginAnimation(TranslateTransform.XProperty, null);
         };
     }
 
@@ -72,20 +72,15 @@ public partial class MainWindow : Window
         };
 
         SplashContent.BeginAnimation(OpacityProperty, fadeIn);
-        SplashScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, zoomX);
-        SplashScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, zoomY);
+        SplashScale.BeginAnimation(ScaleTransform.ScaleXProperty, zoomX);
+        SplashScale.BeginAnimation(ScaleTransform.ScaleYProperty, zoomY);
 
         var barAnim = new DoubleAnimation(-128.0, 282.0, TimeSpan.FromSeconds(1.35))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
             RepeatBehavior = RepeatBehavior.Forever
         };
-        Storyboard.SetTarget(barAnim, SplashBarTranslate);
-        Storyboard.SetTargetProperty(barAnim, new PropertyPath(System.Windows.Media.TranslateTransform.XProperty));
-
-        _barStoryboard = new Storyboard();
-        _barStoryboard.Children.Add(barAnim);
-        _barStoryboard.Begin(this, isControllable: true);
+        SplashBarTranslate.BeginAnimation(TranslateTransform.XProperty, barAnim);
     }
 
     private void BeginSplashExit()
@@ -116,12 +111,12 @@ public partial class MainWindow : Window
 
         fadeOut.Completed += (_, _) =>
         {
-            _barStoryboard?.Stop(this);
+            SplashBarTranslate.BeginAnimation(TranslateTransform.XProperty, null);
             SplashOverlay.Visibility = Visibility.Collapsed;
         };
 
-        SplashScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, scaleExitX);
-        SplashScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, scaleExitY);
+        SplashScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleExitX);
+        SplashScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleExitY);
         SplashOverlay.BeginAnimation(OpacityProperty, fadeOut);
     }
 }
