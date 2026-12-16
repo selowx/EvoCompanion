@@ -267,6 +267,31 @@ public sealed class OverrideStateMachineTests
     }
 
     [Fact]
+    public void DownshiftFrom2ndTo1st_WithBriefMidShiftNeutralGap_StaysInManualTemp()
+    {
+        var sm = new OverrideStateMachine();
+        var state = new DictInputState();
+        var settings = new TcuSettings { ManualTimeoutSeconds = 8.0 };
+        var sel = TcuSelector.S;
+        var mode = TcuMode.Sport;
+        var sig = default(ConditionedSignals);
+
+        // Driving in 2nd gear in ManualTemp
+        sm.Update(1.00, LiveFrame(2), in sig, [new LogicalInputEvent("tcu.paddle_down", LogicalInputEventType.Pressed, 1f, 1.00)], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.ManualTemp, sm.State);
+
+        // Driver pulls Left Paddle to downshift 2nd -> 1st; AC EVO briefly reports Gear = 0 (Neutral) for 80 ms during shift cut
+        sm.Update(3.00, LiveFrame(2), in sig, [new LogicalInputEvent("tcu.paddle_down", LogicalInputEventType.Pressed, 1f, 3.00)], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        sm.Update(3.02, LiveFrame(0), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        sm.Update(3.06, LiveFrame(0), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        sm.Update(3.10, LiveFrame(1), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+
+        // Must stay in ManualTemp with refreshed timeout (NOT exit to Auto!)
+        Assert.Equal(TcuState.ManualTemp, sm.State);
+        Assert.True(sm.GetManualRemainingSeconds(3.10) > 7.5);
+    }
+
+    [Fact]
     public void FormatGearBadge_NeutralAndReverseAreAlwaysPlainNAndR_AndModesHaveDistinctPrefix()
     {
         TcuDiagnostics MakeDiag(TcuState st, TcuMode mode, int gear) => new(

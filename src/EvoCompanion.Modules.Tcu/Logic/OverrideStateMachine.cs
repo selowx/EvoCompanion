@@ -6,6 +6,7 @@ namespace EvoCompanion.Modules.Tcu.Logic;
 public sealed class OverrideStateMachine
 {
     public const double YieldNeutralReleaseSeconds = 0.30;
+    public const double ParkedNeutralMinSeconds = 0.45;
 
     private static readonly string[] GateInputIds =
     [
@@ -20,6 +21,8 @@ public sealed class OverrideStateMachine
     private double _paddleUpHeldSince = double.PositiveInfinity;
     private bool _paddleHoldConsumed;
     private double _lastSinglePaddleTime = double.NegativeInfinity;
+    private double _lastPaddleDownTime = double.NegativeInfinity;
+    private double _nonForwardSince = double.PositiveInfinity;
     private TcuState _stateBeforeSinglePaddle = TcuState.Auto;
     private bool _bothPaddlesConsumed;
     private int _lastObservedGear = int.MinValue;
@@ -68,6 +71,18 @@ public sealed class OverrideStateMachine
             }
 
             _lastObservedGear = frame.Gear;
+            if (frame.Gear <= 0)
+            {
+                if (double.IsPositiveInfinity(_nonForwardSince))
+                {
+                    _nonForwardSince = time;
+                }
+            }
+            else
+            {
+                _nonForwardSince = double.PositiveInfinity;
+            }
+
             return false;
         }
 
@@ -233,12 +248,21 @@ public sealed class OverrideStateMachine
             }
         }
 
+        // Detect a genuine standing start from parked Neutral (>= 0.45 s) or Reverse into 1st,
+        // NOT a brief 50-150 ms mid-shift Neutral gap during a manual 2nd -> 1st downshift.
+        var wasInReverse = _lastObservedGear < 0;
+        var sustainedNonForward = !double.IsPositiveInfinity(_nonForwardSince) &&
+                                  (time - _nonForwardSince) >= ParkedNeutralMinSeconds;
+        var recentPaddleDown = (time - _lastPaddleDownTime) < ParkedNeutralMinSeconds;
+
         var engagedFirstFromNeutralOrReverse =
             _lastObservedGear != int.MinValue &&
             _lastObservedGear <= 0 &&
-            frame.Gear == 1;
+            frame.Gear == 1 &&
+            (wasInReverse || sustainedNonForward) &&
+            !recentPaddleDown;
 
-        // Shifting from Neutral/Reverse into 1st (D) returns ManualTemp immediately to Auto
+        // Shifting from parked Neutral/Reverse into 1st (D) returns ManualTemp immediately to Auto
         // instead of trapping the driver in accidental Manual mode on standing starts.
         if (engagedFirstFromNeutralOrReverse && _state == TcuState.ManualTemp)
         {
@@ -252,6 +276,10 @@ public sealed class OverrideStateMachine
         {
             _stateBeforeSinglePaddle = _state;
             _lastSinglePaddleTime = time;
+            if (paddleDownPressed)
+            {
+                _lastPaddleDownTime = time;
+            }
 
             if (_state == TcuState.Auto)
             {
@@ -312,6 +340,18 @@ public sealed class OverrideStateMachine
         }
 
         _lastObservedGear = frame.Gear;
+        if (frame.Gear <= 0)
+        {
+            if (double.IsPositiveInfinity(_nonForwardSince))
+            {
+                _nonForwardSince = time;
+            }
+        }
+        else
+        {
+            _nonForwardSince = double.PositiveInfinity;
+        }
+
         return _state == TcuState.Auto;
     }
 
@@ -324,6 +364,8 @@ public sealed class OverrideStateMachine
         _paddleUpHeldSince = double.PositiveInfinity;
         _paddleHoldConsumed = false;
         _lastSinglePaddleTime = double.NegativeInfinity;
+        _lastPaddleDownTime = double.NegativeInfinity;
+        _nonForwardSince = double.PositiveInfinity;
         _stateBeforeSinglePaddle = TcuState.Auto;
         _bothPaddlesConsumed = false;
         _lastObservedGear = int.MinValue;
