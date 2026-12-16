@@ -52,9 +52,24 @@ public sealed record TcuModeProfile
 
     public TcuModeProfile WithBrakingDefaultsFor(TcuMode mode)
     {
-        var defDwell = mode == TcuMode.Comfort ? 0.15 : 0.0;
-        var defCooldown = mode == TcuMode.Comfort ? 0.65 : 0.25;
-        var defMinLongG = mode == TcuMode.Comfort ? -0.35f : -0.15f;
+        var defDwell = mode switch
+        {
+            TcuMode.Comfort => 0.15,
+            TcuMode.Sport => 0.10,
+            _ => 0.0
+        };
+        var defCooldown = mode switch
+        {
+            TcuMode.Comfort => 0.65,
+            TcuMode.Sport => 0.45,
+            _ => 0.25
+        };
+        var defMinLongG = mode switch
+        {
+            TcuMode.Comfort => -0.35f,
+            TcuMode.Sport => -0.30f,
+            _ => -0.15f
+        };
 
         if (DwellBrake.HasValue && CooldownBrake.HasValue && BrakeMinDecelLongG.HasValue)
         {
@@ -122,18 +137,18 @@ public sealed record TcuModeProfile
     public static TcuModeProfile CreateSport() => new()
     {
         UpshiftRpmRatio = [0.40f, 0.50f, 0.65f, 0.82f, 0.95f],
-        DownshiftRpmRatio = [0.25f, 0.32f, 0.42f, 0.55f, 0.70f],
+        DownshiftRpmRatio = [0.22f, 0.27f, 0.35f, 0.45f, 0.58f],
         DwellUp = 0.12,
-        DwellDown = 0.15,
+        DwellDown = 0.25,
         CooldownUp = 0.6,
-        CooldownDown = 0.5,
-        LockDownAfterUp = 1.2,
+        CooldownDown = 0.75,
+        LockDownAfterUp = 1.6,
         LiftHold = 2.0,
-        RBrake = 0.72f,
-        DwellBrake = 0.0,
-        CooldownBrake = 0.25,
-        BrakeMinDecelLongG = -0.15f,
-        RKickdown = 0.88f,
+        RBrake = 0.56f,
+        DwellBrake = 0.10,
+        CooldownBrake = 0.45,
+        BrakeMinDecelLongG = -0.30f,
+        RKickdown = 0.84f,
         MaxSkip = 2
     };
 

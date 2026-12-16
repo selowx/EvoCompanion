@@ -206,4 +206,73 @@ public sealed class BrakingDownshiftTests
 
         Assert.NotEmpty(shiftTimes);
     }
+
+    [Fact]
+    public void SportVsTrackBraking_SportIsControlledOnLightBrake_WhileTrackRemainsAggressive()
+    {
+        var sportSettings = new TcuSettings { Mode = TcuMode.Sport }.Clamp();
+        var sportProfile = sportSettings.GetProfile(TcuMode.Sport);
+        var sportCurves = sportProfile.CreateEffectiveCurves();
+
+        var trackSettings = new TcuSettings { Mode = TcuMode.Track }.Clamp();
+        var trackProfile = trackSettings.GetProfile(TcuMode.Track);
+        var trackCurves = trackProfile.CreateEffectiveCurves();
+
+        var learner = CreateLearner();
+        var sportCond = new SignalConditioner();
+        var trackCond = new SignalConditioner();
+        var sportPlanner = new ShiftPlanner();
+        var trackPlanner = new ShiftPlanner();
+
+        // Moderate/light street braking (Brake=0.25, LongG=-0.22g) in 4th at 95 km/h:
+        // r = 95*39.19/7500 = 0.496, rProj(3) = 95*50.16/7500 = 0.635
+        // Sport must NOT bang a 63.5% RPM downshift; Track SHOULD downshift aggressively!
+        var sportDownshifted = false;
+        var trackDownshifted = false;
+
+        for (var i = 0; i < 40; i++)
+        {
+            var t = i * 0.01;
+            var f = new TelemetryFrame
+            {
+                Timestamp = t,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                Gear = 4,
+                SpeedKmh = 95f,
+                Rpm = 95f * 39.19f,
+                MaxRpm = 7500f,
+                Throttle = 0f,
+                Brake = 0.25f,
+                LongG = -0.22f
+            };
+
+            var sSig = sportCond.Update(in f, t, 0.01);
+            var sDec = sportPlanner.Evaluate(new PlannerInput
+            {
+                Time = t, Dt = 0.01, Frame = f, Signals = sSig, Settings = sportSettings, Profile = sportProfile,
+                Curves = sportCurves, Learner = learner, Holds = TcuHoldFlags.Braking,
+                LastShiftTime = -10, LastUpshiftTime = -10, MaxGear = 6, EffectiveMode = TcuMode.Sport
+            });
+            if (sDec.Kind == ShiftDecisionKind.Down)
+            {
+                sportDownshifted = true;
+            }
+
+            var tSig = trackCond.Update(in f, t, 0.01);
+            var tDec = trackPlanner.Evaluate(new PlannerInput
+            {
+                Time = t, Dt = 0.01, Frame = f, Signals = tSig, Settings = trackSettings, Profile = trackProfile,
+                Curves = trackCurves, Learner = learner, Holds = TcuHoldFlags.Braking,
+                LastShiftTime = -10, LastUpshiftTime = -10, MaxGear = 6, EffectiveMode = TcuMode.Track
+            });
+            if (tDec.Kind == ShiftDecisionKind.Down)
+            {
+                trackDownshifted = true;
+            }
+        }
+
+        Assert.False(sportDownshifted, "Sport mode should not aggressively downshift to 63.5% RPM on light street braking.");
+        Assert.True(trackDownshifted, "Track mode should still downshift aggressively under braking.");
+    }
 }

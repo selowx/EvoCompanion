@@ -15,7 +15,8 @@ public sealed class ShiftPlanner
     private const double LowSpeedMinCooldown = 0.20;
     private const double KickdownMinCooldown = 0.15;
     private const float BrakingMinDecelLongG = -0.15f;
-    private const float LightBrakingMaxProjectedRpmRatio = 0.30f;
+    private const float LightBrakingMaxCap = 0.40f;
+    private const float LightBrakingScale = 0.72f;
     private const float LightBrakingMaxPedal = 0.35f;
     private const float StandingStartMaxSpeedKmh = 3.0f;
     private const float SafetyMinBrake = 0.20f;
@@ -183,12 +184,14 @@ public sealed class ShiftPlanner
             var maxBrakeR = input.Profile.EffectiveRBrake(input.Settings.ROverRev);
             var stallGuard = r < input.Curves.EvaluateDown(0f);
 
-            // In calm modes (e.g. Comfort where minBrakeDecelLongG = -0.35 g), gentle braking
+            // In street modes (Comfort/Sport where minBrakeDecelLongG < -0.15 g), gentle braking
             // avoids aggressive high-RPM engine-braking downshifts until braking is firmer or RPM is low.
+            // Track mode uses -0.15 g so aggressive race braking downshifts stay instant and uncapped.
             var lightBrakingOnly = frame.LongG > minBrakeDecelLongG && frame.Brake < LightBrakingMaxPedal;
             if (lightBrakingOnly && !stallGuard)
             {
-                maxBrakeR = Math.Min(maxBrakeR, LightBrakingMaxProjectedRpmRatio);
+                var lightCap = Math.Min(LightBrakingMaxCap, maxBrakeR * LightBrakingScale);
+                maxBrakeR = Math.Min(maxBrakeR, lightCap);
             }
 
             if (rProjDn <= maxBrakeR)
