@@ -26,7 +26,7 @@ public sealed record TcuSettings
     public double ManualTimeoutSeconds { get; init; } = 8.0;
     public double PaddleHoldToAutoSeconds { get; init; } = 1.5;
     public bool ManualAntiStallEnabled { get; init; } = true;
-    public bool ManualTempLimiterProtection { get; init; } = true;
+    public bool ManualTempLimiterProtection { get; init; }
     public bool ManualTempAntiLugEnabled { get; init; } = true;
     public bool ManualLockedAntiStallEnabled { get; init; }
     public bool SyncWithGameDriveMode { get; init; } = true;

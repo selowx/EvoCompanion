@@ -84,7 +84,7 @@ public sealed partial class TcuViewModel : ObservableObject, IDisposable
     [ObservableProperty] private PrndNeutralBehavior _prndNeutral = PrndNeutralBehavior.HoldLast;
     [ObservableProperty] private double _manualTimeoutSeconds = 8.0;
     [ObservableProperty] private double _paddleHoldToAutoSeconds = 1.5;
-    [ObservableProperty] private bool _manualTempLimiterProtection = true;
+    [ObservableProperty] private bool _manualTempLimiterProtection;
     [ObservableProperty] private bool _manualTempAntiLugEnabled = true;
     [ObservableProperty] private bool _manualLockedAntiStallEnabled;
     [ObservableProperty] private bool _syncWithGameDriveMode = true;
