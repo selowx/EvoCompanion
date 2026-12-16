@@ -6,6 +6,11 @@ namespace EvoCompanion.Modules.Tcu.Logic;
 public sealed class GearRatioLearner
 {
     public const int MaxSupportedGear = 12;
+    private const float MinPlausibleK = 8.0f;
+    private const float MaxPlausibleK = 400.0f;
+    private const float FirstGearMinK = 40.0f;
+    private const float FirstGearMaxTopSpeedKmh = 165.0f;
+    private const float MinLearnRpmRatio = 0.20f;
     private const double RatioTau = 1.0;
     private const double MinValidDuration = 1.0;
     private const double MaxCv = 0.03;
@@ -41,20 +46,65 @@ public sealed class GearRatioLearner
         }
     }
 
-    public void LoadPersisted(IReadOnlyDictionary<int, float>? persisted)
+    public bool LoadPersisted(IReadOnlyDictionary<int, float>? persisted, float maxRpm = 0f)
     {
+        var rejectedAny = false;
         if (persisted is null)
         {
-            return;
+            return false;
         }
 
         foreach (var kvp in persisted)
         {
-            if (kvp.Key >= 1 && kvp.Key <= MaxSupportedGear && kvp.Value > 0.1f)
+            if (kvp.Key >= 1 &&
+                kvp.Key <= MaxSupportedGear &&
+                IsPlausibleRatio(kvp.Key, kvp.Value, maxRpm))
             {
                 _slots[kvp.Key].LoadPersisted(kvp.Value);
             }
+            else
+            {
+                rejectedAny = true;
+            }
         }
+
+        return rejectedAny;
+    }
+
+    public void InvalidateGear(int gear)
+    {
+        if (gear >= 1 && gear <= MaxSupportedGear)
+        {
+            _slots[gear].Reset();
+        }
+    }
+
+    public static bool IsPlausibleRatio(int gear, float k, float maxRpm = 0f)
+    {
+        if (gear < 1 || gear > MaxSupportedGear || !float.IsFinite(k))
+        {
+            return false;
+        }
+
+        if (k < MinPlausibleK || k > MaxPlausibleK)
+        {
+            return false;
+        }
+
+        if (gear == 1)
+        {
+            if (k < FirstGearMinK)
+            {
+                return false;
+            }
+
+            if (maxRpm > 1000f && (maxRpm / k) > FirstGearMaxTopSpeedKmh)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public bool Update(in TelemetryFrame frame, float rpmDot, bool slipActive, double time, double dt)
@@ -73,20 +123,58 @@ public sealed class GearRatioLearner
 
         if (frame.SpeedKmh <= 15f ||
             frame.Clutch >= 0.05f ||
+            frame.Brake >= 0.05f ||
             slipActive ||
             time - _lastGearChangeTime < MinTimeAfterGearChange ||
             Math.Abs(rpmDot) >= 1500f ||
             frame.Rpm <= 100f ||
+            (frame.MaxRpm > 1f && frame.Rpm < frame.MaxRpm * MinLearnRpmRatio) ||
             dt <= 0.0)
         {
             return false;
         }
 
         var kSample = frame.Rpm / frame.SpeedKmh;
+        if (!IsPlausibleRatio(g, kSample, frame.MaxRpm) || !IsMonotonicWithNeighbors(g, kSample))
+        {
+            return false;
+        }
+
         var slot = _slots[g];
         var wasValid = slot.IsValid;
         slot.AddSample(kSample, dt);
         return !wasValid && slot.IsValid;
+    }
+
+    private bool IsMonotonicWithNeighbors(int gear, float kSample)
+    {
+        for (var lower = gear - 1; lower >= 1; lower--)
+        {
+            if (_slots[lower].IsValid)
+            {
+                if (kSample >= _slots[lower].Ratio * 0.97)
+                {
+                    return false;
+                }
+
+                break;
+            }
+        }
+
+        for (var higher = gear + 1; higher <= MaxSupportedGear; higher++)
+        {
+            if (_slots[higher].IsValid)
+            {
+                if (kSample <= _slots[higher].Ratio * 1.03)
+                {
+                    return false;
+                }
+
+                break;
+            }
+        }
+
+        return true;
     }
 
     public bool TryGetValidRatio(int gear, out float ratio)

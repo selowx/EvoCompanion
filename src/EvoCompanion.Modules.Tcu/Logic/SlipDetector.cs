@@ -6,14 +6,19 @@ public sealed class SlipDetector
 {
     private const float RatioEnterThreshold = 0.10f;
     private const float RatioReleaseThreshold = 0.05f;
+    private const float BadRatioMismatchThreshold = 0.20f;
+    private const double BadRatioInvalidateSeconds = 1.50;
     private const float RpmDotSpikeThreshold = 6000f;
     private const double ReleaseHoldSeconds = 0.30;
 
     private bool _slipActive;
     private double _calmDuration;
+    private double _badRatioDuration;
+    private int _badRatioGear;
 
     public bool IsSlipActive => _slipActive;
     public bool IsDriftHold { get; private set; }
+    public int? SuspectedBadRatioGear { get; private set; }
 
     public bool Update(
         in TelemetryFrame frame,
@@ -35,12 +40,42 @@ public sealed class SlipDetector
         var maxWheelSlip = MaxWheelSlip(frame.WheelSlip);
         var tcSlip = frame.TcActive && frame.Throttle >= 0.25f;
         var rpmSpike = signals.RpmDot > RpmDotSpikeThreshold && frame.SpeedKmh > 10f;
+        var physicalSlip = maxWheelSlip > settings.SlipThreshold || tcSlip || rpmSpike;
+
+        // Self-healing guard: if learned ratio persistently disagrees with smooth non-slipping driving
+        // (e.g. a stale/poisoned ratio or changed gearbox setup), flag the gear for invalidation so
+        // SlipDetector can never permanently deadlock upshifts.
+        SuspectedBadRatioGear = null;
+        if (hasValidRatio &&
+            !physicalSlip &&
+            MathF.Abs(ratioExcess) > BadRatioMismatchThreshold &&
+            frame.SpeedKmh > 15f &&
+            frame.Clutch < 0.05f &&
+            MathF.Abs(signals.RpmDot) < 1500f)
+        {
+            if (_badRatioGear != g)
+            {
+                _badRatioGear = g;
+                _badRatioDuration = 0.0;
+            }
+
+            _badRatioDuration += Math.Max(0.0, dt);
+            if (_badRatioDuration >= BadRatioInvalidateSeconds)
+            {
+                SuspectedBadRatioGear = g;
+                _badRatioDuration = 0.0;
+                _badRatioGear = 0;
+            }
+        }
+        else
+        {
+            _badRatioDuration = 0.0;
+            _badRatioGear = 0;
+        }
 
         var triggered =
             (hasValidRatio && ratioExcess > RatioEnterThreshold) ||
-            maxWheelSlip > settings.SlipThreshold ||
-            tcSlip ||
-            rpmSpike;
+            physicalSlip;
 
         if (triggered)
         {
@@ -91,5 +126,8 @@ public sealed class SlipDetector
         _slipActive = false;
         IsDriftHold = false;
         _calmDuration = 0.0;
+        _badRatioDuration = 0.0;
+        _badRatioGear = 0;
+        SuspectedBadRatioGear = null;
     }
 }

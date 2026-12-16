@@ -105,7 +105,10 @@ public sealed class TcuModule : IModule
 
         ReloadSettings();
         _learner.SetSessionMaxGear(session.MaxGear);
-        _learner.LoadPersisted(_settings.LearnedRatios);
+        if (_learner.LoadPersisted(_settings.LearnedRatios, session.StaticMaxRpm))
+        {
+            PersistLearnedRatios();
+        }
     }
 
     public void OnSettingsChanged()
@@ -269,6 +272,18 @@ public sealed class TcuModule : IModule
         }
 
         var slipActive = _slipDetector.Update(in frame, in signals, _learner, _settings, tick.Dt);
+        if (_slipDetector.SuspectedBadRatioGear is { } badGear)
+        {
+            _learner.InvalidateGear(badGear);
+            _slipDetector.Reset();
+            slipActive = false;
+            PersistLearnedRatios();
+            if (_ctx.Logger.IsEnabled(LogLevel.Warning))
+            {
+                _ctx.Logger.LogWarning("Invalidated stale learned gear ratio for gear {Gear}; re-learning.", badGear);
+            }
+        }
+
         var driftHold = _slipDetector.IsDriftHold;
         var rearLocking = SlipDetector.IsRearLocking(in frame, _settings);
 
