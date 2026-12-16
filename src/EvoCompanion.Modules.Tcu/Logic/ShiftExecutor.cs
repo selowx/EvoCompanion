@@ -109,7 +109,8 @@ public sealed class ShiftExecutor
         TcuSettings settings,
         IActionSink actions,
         IDiagnosticsSink? diagnostics = null,
-        Action<int>? onMaxGearLearned = null)
+        Action<int>? onMaxGearLearned = null,
+        Action<int, int>? onShiftTimeout = null)
     {
         if (IsPending)
         {
@@ -169,6 +170,7 @@ public sealed class ShiftExecutor
                 }
 
                 _suspendedUntil = now + FailureSuspendSeconds;
+                onShiftTimeout?.Invoke(originGear, ExpectedGear);
                 diagnostics?.Notify(
                     NotificationLevel.Warning,
                     "TCU shift pulse was not confirmed in time; suspending auto-shifts for 2 s.");

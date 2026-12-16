@@ -428,13 +428,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         var frame = _app.TelemetryHub.Latest;
         var session = _app.TelemetryHub.CurrentSession;
 
-        SourceStatus = $"{_app.TelemetryService.SourceName} — {_app.TelemetryService.State}";
-        GameStatusText = frame.IsFresh ? $"{frame.Status} (Fresh)" : $"{frame.Status} (Stale)";
         CurrentCar = session is null ? "No active car" : session.CarDisplayName;
         ConfigDirPath = _app.ConfigStore.RootDir;
-        TickStats = $"{_app.ModuleThreadService.ActualHz:F1} Hz · max {_app.ModuleThreadService.MaxTickMs:F2} ms";
-        DroppedActions = _app.DispatcherService.DroppedCount;
-        VJoyStatus = _app.DispatcherService.IsVJoyAvailable ? "Available" : "Not Installed (optional)";
+        if ((_readinessTickCounter & 0xF) == 0)
+        {
+            TickStats = $"{_app.ModuleThreadService.ActualHz:F1} Hz · max {_app.ModuleThreadService.MaxTickMs:F2} ms";
+        }
 
         var ks = _app.DispatcherService.KillSwitchEngaged;
         var active = _app.DispatcherService.MasterEnabled && !ks;
@@ -445,10 +444,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         OutputsButtonBorder = active ? NeutralBorderBrush : DangerRedBrush;
 
         KillSwitchEngaged = ks;
-        KillSwitchStatus = active ? "Active" : "PAUSED (All Released)";
-        KillSwitchButtonText = ks ? "KILL SWITCH ACTIVE" : "Kill Switch";
-        KillSwitchButtonBg = ks ? DangerRedBrush : NeutralBtnBrush;
-        KillSwitchButtonBorder = ks ? DangerRedBrush : NeutralBorderBrush;
 
         if (frame.Status == GameStatus.Live && frame.IsFresh)
         {
@@ -471,35 +466,42 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             MasterEnabled = _app.DispatcherService.MasterEnabled;
         }
 
-        GearText = frame.Gear switch
+        if (IsDashboardSelected || IsTelemetrySelected)
         {
-            -1 => "R",
-            0 => "N",
-            _ => frame.Gear.ToString(CultureInfo.InvariantCulture)
-        };
-        RpmText = $"{frame.Rpm:F0} / {frame.MaxRpm:F0}";
-        RpmPercent = frame.MaxRpm > 1f ? Math.Clamp((frame.Rpm / frame.MaxRpm) * 100.0, 0.0, 100.0) : 0.0;
-        SpeedText = $"{frame.SpeedKmh:F1}";
-        ThrottlePercent = Math.Clamp(frame.Throttle * 100.0, 0.0, 100.0);
-        BrakePercent = Math.Clamp(frame.Brake * 100.0, 0.0, 100.0);
-        ClutchPercent = Math.Clamp(frame.Clutch * 100.0, 0.0, 100.0);
-        ThrottlePctText = $"{ThrottlePercent:F0}%";
-        BrakePctText = $"{BrakePercent:F0}%";
-        ClutchPctText = $"{ClutchPercent:F0}%";
-        SteerBarPercent = Math.Clamp((frame.SteerNormalized + 1.0) * 50.0, 0.0, 100.0);
-        SteerAngleText = frame.SteerDegrees.HasValue ? $"{frame.SteerDegrees.Value:+0.0;-0.0;0.0}°" : $"{frame.SteerNormalized:+0.00;-0.00;0.00}";
-        LatGText = $"{frame.LatG:+0.00;-0.00;0.00} g";
-        LongGText = $"{frame.LongG:+0.00;-0.00;0.00} g";
-        FfbPercent = Math.Clamp(MathF.Abs(frame.FinalFf) * 100.0, 0.0, 100.0);
-        PedalsText = $"Thr {frame.Throttle:F2} | Brk {frame.Brake:F2} | Clt {frame.Clutch:F2}";
-        var steerStr = frame.SteerDegrees.HasValue ? $"{frame.SteerDegrees.Value:F1} deg" : $"{frame.SteerNormalized:F2} norm";
-        SteerGText = $"Steer {steerStr} | LatG {frame.LatG:F2} | LongG {frame.LongG:F2}";
-        FfbText = $"{frame.FinalFf:F3}";
-        FlagsText = $"ABS={(frame.AbsActive ? "ON" : "Off")}  ·  TC={(frame.TcActive ? "ON" : "Off")}  ·  Pit={(frame.InPit ? "Yes" : "No")}  ·  Fresh={(frame.IsFresh ? "Yes" : "No")}";
-        IndicatorsText = frame.Indicators?.ToString() ?? "Not exposed";
-        DriveModeText = !string.IsNullOrWhiteSpace(frame.PerformanceModeName)
-            ? $"{frame.PerformanceModeName} ({frame.PerformanceModeIndex}/{frame.PerformanceModeMax})"
-            : "—";
+            IndicatorsText = frame.Indicators?.ToString() ?? "Not exposed";
+            DriveModeText = !string.IsNullOrWhiteSpace(frame.PerformanceModeName)
+                ? $"{frame.PerformanceModeName} ({frame.PerformanceModeIndex}/{frame.PerformanceModeMax})"
+                : "—";
+        }
+
+        if (IsTelemetrySelected)
+        {
+            GearText = frame.Gear switch
+            {
+                -1 => "R",
+                0 => "N",
+                _ => frame.Gear.ToString(CultureInfo.InvariantCulture)
+            };
+            RpmText = $"{frame.Rpm:F0} / {frame.MaxRpm:F0}";
+            RpmPercent = frame.MaxRpm > 1f ? Math.Clamp((frame.Rpm / frame.MaxRpm) * 100.0, 0.0, 100.0) : 0.0;
+            SpeedText = $"{frame.SpeedKmh:F1}";
+            ThrottlePercent = Math.Clamp(frame.Throttle * 100.0, 0.0, 100.0);
+            BrakePercent = Math.Clamp(frame.Brake * 100.0, 0.0, 100.0);
+            ClutchPercent = Math.Clamp(frame.Clutch * 100.0, 0.0, 100.0);
+            ThrottlePctText = $"{ThrottlePercent:F0}%";
+            BrakePctText = $"{BrakePercent:F0}%";
+            ClutchPctText = $"{ClutchPercent:F0}%";
+            SteerBarPercent = Math.Clamp((frame.SteerNormalized + 1.0) * 50.0, 0.0, 100.0);
+            SteerAngleText = frame.SteerDegrees.HasValue ? $"{frame.SteerDegrees.Value:+0.0;-0.0;0.0}°" : $"{frame.SteerNormalized:+0.00;-0.00;0.00}";
+            LatGText = $"{frame.LatG:+0.00;-0.00;0.00} g";
+            LongGText = $"{frame.LongG:+0.00;-0.00;0.00} g";
+            FfbPercent = Math.Clamp(MathF.Abs(frame.FinalFf) * 100.0, 0.0, 100.0);
+            PedalsText = $"Thr {frame.Throttle:F2} | Brk {frame.Brake:F2} | Clt {frame.Clutch:F2}";
+            var steerStr = frame.SteerDegrees.HasValue ? $"{frame.SteerDegrees.Value:F1} deg" : $"{frame.SteerNormalized:F2} norm";
+            SteerGText = $"Steer {steerStr} | LatG {frame.LatG:F2} | LongG {frame.LongG:F2}";
+            FfbText = $"{frame.FinalFf:F3}";
+            FlagsText = $"ABS={(frame.AbsActive ? "ON" : "Off")}  ·  TC={(frame.TcActive ? "ON" : "Off")}  ·  Pit={(frame.InPit ? "Yes" : "No")}  ·  Fresh={(frame.IsFresh ? "Yes" : "No")}";
+        }
 
         _notifBuffer.Clear();
         if (_app.DiagnosticsHub.DrainNotifications(_notifBuffer) > 0)
@@ -508,18 +510,15 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             NotificationBanner = $"[{latest.Level}] ({latest.ModuleId}) {latest.Text}";
         }
 
-        var logVersion = _app.LogSink.Version;
-        if (logVersion != _lastLogVersion)
+        if (IsSetupSelected && IsSetupLogsView)
         {
-            _lastLogVersion = logVersion;
-            var lines = _app.LogSink.Snapshot();
-            LogText = string.Join(Environment.NewLine, lines);
-        }
-
-        if (_app.DiagnosticsHub.TryGet<TcuDiagnostics>(TcuModule.ModuleId, out var tcuDiag) && tcuDiag is not null)
-        {
-            TcuLiveBadgeText = $"{TcuViewModel.FormatGearBadge(tcuDiag)} · {TcuViewModel.FormatOverlaySubText(tcuDiag)}";
-            TcuLiveDetailText = string.Create(CultureInfo.InvariantCulture, $"{tcuDiag.State} · {tcuDiag.ShiftCount} shifts");
+            var logVersion = _app.LogSink.Version;
+            if (logVersion != _lastLogVersion)
+            {
+                _lastLogVersion = logVersion;
+                var lines = _app.LogSink.Snapshot();
+                LogText = string.Join(Environment.NewLine, lines);
+            }
         }
 
         var blinkerIsOff = true;
@@ -528,27 +527,49 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             blinkerIsOff = blkDiag.State == BlinkerState.Off &&
                            blkDiag.TrackedState == IndicatorState.Off &&
                            blkDiag.Direction == BlinkerDirection.None;
-            BlinkerLiveBadgeText = blkDiag.State == BlinkerState.Hazard
-                ? "HAZARD"
-                : blkDiag.Direction == BlinkerDirection.None
-                    ? "OFF"
-                    : $"{blkDiag.Direction.ToString().ToUpperInvariant()} · {blkDiag.State.ToString().ToUpperInvariant()}";
-            BlinkerLiveDetailText = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{blkDiag.TrackingSource} · Arm {blkDiag.ArmThresholdDeg:F0}° / Ret {blkDiag.ReturnThresholdDeg:F0}°");
+            if (IsDashboardSelected)
+            {
+                BlinkerLiveBadgeText = blkDiag.State == BlinkerState.Hazard
+                    ? "HAZARD"
+                    : blkDiag.Direction == BlinkerDirection.None
+                        ? "OFF"
+                        : $"{blkDiag.Direction.ToString().ToUpperInvariant()} · {blkDiag.State.ToString().ToUpperInvariant()}";
+                BlinkerLiveDetailText = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{blkDiag.TrackingSource} · Arm {blkDiag.ArmThresholdDeg:F0}° / Ret {blkDiag.ReturnThresholdDeg:F0}°");
+            }
         }
 
-        if (_app.DiagnosticsHub.TryGet<FfbDiagnostics>(FfbModule.ModuleId, out var ffbDiag) && ffbDiag is not null)
+        if (IsDashboardSelected)
         {
-            FfbLiveBadgeText = string.Create(
-                CultureInfo.InvariantCulture,
-                $"Peak {ffbDiag.PeakHold * 100f:F0}% · Clip {ffbDiag.ClipFrac5s * 100f:F1}%");
-            FfbLiveDetailText = string.Create(
-                CultureInfo.InvariantCulture,
-                $"Gain {ffbDiag.CurrentGainPct:F0}% · Auto-Adjust: {ffbDiag.NudgerState}");
+            SourceStatus = $"{_app.TelemetryService.SourceName} — {_app.TelemetryService.State}";
+            GameStatusText = frame.IsFresh ? $"{frame.Status} (Fresh)" : $"{frame.Status} (Stale)";
+            DroppedActions = _app.DispatcherService.DroppedCount;
+            VJoyStatus = _app.DispatcherService.IsVJoyAvailable ? "Available" : "Not Installed (optional)";
+            KillSwitchStatus = active ? "Active" : "PAUSED (All Released)";
+            KillSwitchButtonText = ks ? "KILL SWITCH ACTIVE" : "Kill Switch";
+            KillSwitchButtonBg = ks ? DangerRedBrush : NeutralBtnBrush;
+            KillSwitchButtonBorder = ks ? DangerRedBrush : NeutralBorderBrush;
+
+            if (_app.DiagnosticsHub.TryGet<TcuDiagnostics>(TcuModule.ModuleId, out var tcuDiag) && tcuDiag is not null)
+            {
+                TcuLiveBadgeText = $"{TcuViewModel.FormatGearBadge(tcuDiag)} · {TcuViewModel.FormatOverlaySubText(tcuDiag)}";
+                TcuLiveDetailText = string.Create(CultureInfo.InvariantCulture, $"{tcuDiag.State} · {tcuDiag.ShiftCount} shifts");
+            }
+
+            if (_app.DiagnosticsHub.TryGet<FfbDiagnostics>(FfbModule.ModuleId, out var ffbDiag) && ffbDiag is not null)
+            {
+                FfbLiveBadgeText = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Peak {ffbDiag.PeakHold * 100f:F0}% · Clip {ffbDiag.ClipFrac5s * 100f:F1}%");
+                FfbLiveDetailText = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Gain {ffbDiag.CurrentGainPct:F0}% · Auto-Adjust: {ffbDiag.NudgerState}");
+            }
         }
 
-        if (IsSetupSelected && (++_readinessTickCounter % 15 == 0))
+        _readinessTickCounter++;
+        if (IsSetupSelected && (_readinessTickCounter % 15 == 0))
         {
             FirstRunWizard.RefreshReadiness();
         }

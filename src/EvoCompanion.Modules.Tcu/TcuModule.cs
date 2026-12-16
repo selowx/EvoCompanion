@@ -43,6 +43,10 @@ public sealed class TcuModule : IModule
     private string _currentCarDisplayName = string.Empty;
     private int? _currentSessionMaxGear;
     private bool _isRaceCarDetected;
+    private TcuState _lastLoggedState = TcuState.Suspended;
+    private bool _lastLoggedDriftHold;
+    private IReadOnlyDictionary<int, (float K, bool Valid)> _cachedLearnedRatios = new Dictionary<int, (float, bool)>();
+    private double _lastRatiosSnapshotTime = double.NegativeInfinity;
 
     public ModuleDescriptor Descriptor { get; } = new(
         ModuleId,
@@ -100,12 +104,32 @@ public sealed class TcuModule : IModule
         _currentCarDisplayName = session.CarDisplayName ?? string.Empty;
         _currentSessionMaxGear = session.MaxGear;
         _isRaceCarDetected = CarCategoryClassifier.IsRaceCar(_currentCarId, _currentCarDisplayName);
+        _lastLoggedState = TcuState.Suspended;
+        _lastLoggedDriftHold = false;
+        _lastRatiosSnapshotTime = double.NegativeInfinity;
 
         ReloadSettings();
         _learner.SetSessionMaxGear(session.MaxGear);
         if (_learner.LoadPersisted(_settings.LearnedRatios, session.StaticMaxRpm))
         {
             PersistLearnedRatios();
+        }
+
+        _cachedLearnedRatios = _learner.Snapshot();
+        if (_ctx is not null && _ctx.Logger.IsEnabled(LogLevel.Information))
+        {
+            var enabledForCar = CarCategoryClassifier.ShouldEnableTcu(
+                _settings.CarPolicy,
+                _currentCarId,
+                _currentCarDisplayName,
+                _currentSessionMaxGear);
+            _ctx.Logger.LogInformation(
+                "TCU session: '{Car}' (maxGear={MaxGear}, policy={Policy}, active={Active}, mode={Mode}).",
+                string.IsNullOrWhiteSpace(_currentCarDisplayName) ? _currentCarId : _currentCarDisplayName,
+                _currentSessionMaxGear,
+                _settings.CarPolicy,
+                enabledForCar,
+                _activeMode);
         }
     }
 
@@ -153,7 +177,25 @@ public sealed class TcuModule : IModule
             _settings,
             _ctx.Actions,
             _ctx.Diagnostics,
-            learnedMax => _learner.LearnMaxGear(learnedMax));
+            learnedMax =>
+            {
+                _learner.LearnMaxGear(learnedMax);
+                if (_ctx.Logger.IsEnabled(LogLevel.Information))
+                {
+                    _ctx.Logger.LogInformation("TCU learned max gear: {MaxGear}.", learnedMax);
+                }
+            },
+            (fromGear, expectedGear) =>
+            {
+                if (_ctx.Logger.IsEnabled(LogLevel.Warning))
+                {
+                    _ctx.Logger.LogWarning(
+                        "TCU shift timeout: G{FromGear} -> G{ExpectedGear} not confirmed within {Timeout:F2}s (suspending 2s).",
+                        fromGear,
+                        expectedGear,
+                        _settings.ConfirmTimeout);
+                }
+            });
 
         var isAuto = _overrideSm.Update(
             tick.Time,
@@ -174,6 +216,27 @@ public sealed class TcuModule : IModule
             _adaptive.Reset();
             _effectiveMode = _activeMode;
             RebuildCurves();
+            if (_ctx.Logger.IsEnabled(LogLevel.Information))
+            {
+                _ctx.Logger.LogInformation("TCU mode changed manually: {Mode} (selector={Selector}).", _activeMode, _selector);
+            }
+        }
+
+        if (_overrideSm.State != _lastLoggedState)
+        {
+            var prevState = _lastLoggedState;
+            _lastLoggedState = _overrideSm.State;
+            if (_ctx.Logger.IsEnabled(LogLevel.Information))
+            {
+                _ctx.Logger.LogInformation(
+                    "TCU state: {PrevState} -> {NewState} | G{Gear} | RPM={Rpm:F0} ({RpmPct:F0}%) | Spd={Speed:F0} km/h.",
+                    prevState,
+                    _overrideSm.State,
+                    frame.Gear,
+                    frame.Rpm,
+                    frame.MaxRpm > 1f ? (frame.Rpm / frame.MaxRpm) * 100f : 0f,
+                    frame.SpeedKmh);
+            }
         }
 
         // Sync automatically with AC EVO's in-game car drive mode when the car's mode changes
@@ -252,8 +315,17 @@ public sealed class TcuModule : IModule
         var nextEffective = _adaptive.Evaluate(_activeMode, in frame, _settings, tick.Dt);
         if (nextEffective != _effectiveMode)
         {
+            var prevEffective = _effectiveMode;
             _effectiveMode = nextEffective;
             RebuildCurves();
+            if (_ctx.Logger.IsEnabled(LogLevel.Information))
+            {
+                _ctx.Logger.LogInformation(
+                    "TCU adaptive mode: {PrevMode} -> {NewMode} (base={BaseMode}).",
+                    prevEffective,
+                    _effectiveMode,
+                    _activeMode);
+            }
         }
 
         if (enteredSuspended || enteredYieldH)
@@ -283,11 +355,27 @@ public sealed class TcuModule : IModule
         }
 
         var driftHold = _slipDetector.IsDriftHold;
+        if (driftHold != _lastLoggedDriftHold)
+        {
+            _lastLoggedDriftHold = driftHold;
+            if (_ctx.Logger.IsEnabled(LogLevel.Information))
+            {
+                _ctx.Logger.LogInformation(
+                    "TCU drift hold: {State} | G{Gear} | Slip={BodySlip:+0.0;-0.0;0.0}deg | Spd={Speed:F0} km/h.",
+                    driftHold ? "ON" : "OFF",
+                    frame.Gear,
+                    frame.BodySlipDeg ?? 0f,
+                    frame.SpeedKmh);
+            }
+        }
+
         var rearLocking = SlipDetector.IsRearLocking(in frame, _settings);
 
         if (_learner.Update(in frame, signals.RpmDot, slipActive, tick.Time, tick.Dt))
         {
             PersistLearnedRatios();
+            _cachedLearnedRatios = _learner.Snapshot();
+            _lastRatiosSnapshotTime = tick.Time;
         }
 
         var profile = _settings.GetProfile(_effectiveMode);
@@ -342,7 +430,10 @@ public sealed class TcuModule : IModule
             if (decision.Kind != ShiftDecisionKind.None)
             {
                 _lastDecision = decision;
-                _executor.TryStart(decision, frame.Gear, tick.Time, _settings, _ctx.Actions);
+                if (_executor.TryStart(decision, frame.Gear, tick.Time, _settings, _ctx.Actions))
+                {
+                    LogShiftStarted(decision, in frame, holdFlags);
+                }
             }
         }
         else
@@ -392,7 +483,10 @@ public sealed class TcuModule : IModule
             if (protectiveDecision.Kind != ShiftDecisionKind.None)
             {
                 _lastDecision = protectiveDecision;
-                _executor.TryStart(protectiveDecision, frame.Gear, tick.Time, _settings, _ctx.Actions);
+                if (_executor.TryStart(protectiveDecision, frame.Gear, tick.Time, _settings, _ctx.Actions))
+                {
+                    LogShiftStarted(protectiveDecision, in frame, holdFlags);
+                }
             }
         }
 
@@ -474,6 +568,32 @@ public sealed class TcuModule : IModule
         _ctx.SettingsWriter.SetCarValue(ModuleId, "learnedRatios", obj);
     }
 
+    private void LogShiftStarted(ShiftDecision decision, in TelemetryFrame frame, TcuHoldFlags holds)
+    {
+        if (_ctx is null || !_ctx.Logger.IsEnabled(LogLevel.Information))
+        {
+            return;
+        }
+
+        var delta = decision.Kind == ShiftDecisionKind.Up ? decision.Steps : -decision.Steps;
+        var targetGear = frame.Gear + delta;
+        _ctx.Logger.LogInformation(
+            "TCU shift: G{FromGear} -> G{ToGear} ({Reason} x{Steps}) | {Mode}/{State} | RPM={Rpm:F0} ({RpmPct:F0}%, eff={EffPct:F0}%) | Thr={Thr:F0}% Brk={Brk:F0}% | Spd={Speed:F0} km/h | Holds={Holds}",
+            frame.Gear,
+            targetGear,
+            decision.Reason,
+            decision.Steps,
+            _effectiveMode,
+            _overrideSm.State,
+            frame.Rpm,
+            _planner.LastR * 100f,
+            _planner.LastREff * 100f,
+            frame.Throttle * 100f,
+            frame.Brake * 100f,
+            frame.SpeedKmh,
+            holds);
+    }
+
     private void PublishDiagnostics(
         TcuState state,
         TelemetryFrame frame,
@@ -482,6 +602,12 @@ public sealed class TcuModule : IModule
         bool isCruising,
         double time = 0.0)
     {
+        if (time - _lastRatiosSnapshotTime >= 0.25 || double.IsNegativeInfinity(_lastRatiosSnapshotTime))
+        {
+            _cachedLearnedRatios = _learner.Snapshot();
+            _lastRatiosSnapshotTime = time;
+        }
+
         _ctx?.Diagnostics.Publish(new TcuDiagnostics(
             State: state,
             Mode: _effectiveMode,
@@ -496,7 +622,7 @@ public sealed class TcuModule : IModule
             ProjectedUp: _planner.LastProjUp,
             ProjectedDown: _planner.LastProjDown,
             ActiveHolds: holds,
-            LearnedRatios: _learner.Snapshot(),
+            LearnedRatios: _cachedLearnedRatios,
             LastDecision: _lastDecision,
             ShiftCount: _executor.ShiftCount,
             LastShiftTime: _executor.LastShiftTime,
