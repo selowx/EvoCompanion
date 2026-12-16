@@ -2,28 +2,89 @@ namespace EvoCompanion.Modules.Tcu.Logic;
 
 public static class GameDriveModeMapper
 {
+    private static readonly char[] TokenSeparators = [' ', '\t', '-', '_', '/', '(', ')', '[', ']', ',', ':', '.'];
+
+    // Weather / Eco safety overrides evaluated FIRST so modes like "ECO PRO" or "PTM Wet"
+    // never get misclassified as Track via "pro" or "ptm".
+    private static readonly string[] SafetyComfortPhrases =
+    [
+        "eco pro", "all weather", "all-weather", "advanced efficiency", "ptm wet"
+    ];
+
+    private static readonly HashSet<string> SafetyComfortTokens = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "eco", "wet", "rain", "pioggia", "snow", "neve", "ice", "slippery", "weather"
+    };
+
+    private static readonly string[] TrackPhrases =
+    [
+        "sport plus", "gt plus", "rs performance", "torque rear", "esc off", "ct off", "cst off",
+        "m track", "type r", "r mode", "r-mode", "n mode", "n custom", "n grin", "drag strip",
+        "sport sharp", "z mode", "z-mode"
+    ];
+
+    private static readonly HashSet<string> TrackTokens = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "track", "race", "racing", "corsa", "pista", "trofeo", "rs2", "sport+", "gt+",
+        "competizione", "quali", "qualifying", "cup", "attack", "pro", "master", "drift",
+        "2wd", "rwd", "+r", "r+", "s#", "special", "nurburgring", "nürburgring", "nordschleife",
+        "drag", "hotlap", "push", "extreme", "aggressive"
+    };
+
+    private static readonly string[] SportPhrases =
+    [
+        "m dynamic", "awd sport", "4wd sport", "rs individual", "sport response"
+    ];
+
+    private static readonly HashSet<string> SportTokens = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "sport", "sports", "dynamic", "mdm", "rs1", "rs", "performance", "power", "auto",
+        "fast", "veloce", "sto", "individual", "ego", "advanced", "gravel", "sabbia", "medium"
+    };
+
+    private static readonly string[] ComfortPhrases =
+    [
+        "e drive", "e-drive", "e mode", "e-mode"
+    ];
+
+    private static readonly HashSet<string> ComfortTokens = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "comfort", "efficient", "efficiency", "strada", "autostrada", "citta", "città", "city",
+        "natural", "normal", "standard", "balanced", "street", "road", "urban", "tour", "touring",
+        "allroad", "quiet", "calm", "soft", "daily", "cruise", "hybrid", "recharge", "electric",
+        "edrive", "emode", "ev", "range", "save", "gt", "awd", "4wd", "basic", "terra", "intelligent"
+    };
+
     public static bool TryMapByName(string? modeName, out TcuMode mapped)
     {
         if (!string.IsNullOrWhiteSpace(modeName))
         {
             var n = modeName.Trim();
+            var tokens = n.Split(TokenSeparators, StringSplitOptions.RemoveEmptyEntries);
 
-            // Track / Race / Corsa / Pista / RS2 / Sport+ / ESC Off
-            if (ContainsAny(n, "track", "race", "corsa", "pista", "rs2", "sport+", "sport plus", "gt+", "gt plus", "competizione", "quali", "cup", "attack", "pro", "drift", "esc off", "ct off"))
+            // 1. Weather & Eco safety overrides first (e.g. BMW "ECO PRO", Lamborghini "Pioggia", Ferrari "Wet")
+            if (ContainsAnyPhrase(n, SafetyComfortPhrases) || ContainsAnyToken(tokens, SafetyComfortTokens))
+            {
+                mapped = TcuMode.Comfort;
+                return true;
+            }
+
+            // 2. Track / Race / Corsa / Trofeo / RS2 / RS Performance / Sport+ / ESC Off / +R / RWD
+            if (ContainsAnyPhrase(n, TrackPhrases) || ContainsAnyToken(tokens, TrackTokens))
             {
                 mapped = TcuMode.Track;
                 return true;
             }
 
-            // Sport / Dynamic / RS1 / Auto / Performance
-            if (ContainsAny(n, "sport", "dynamic", "rs1", "rs", "performance", "power", "auto", "fast"))
+            // 3. Sport / Dynamic / MDM / RS1 / Performance / STO / Individual
+            if (ContainsAnyPhrase(n, SportPhrases) || ContainsAnyToken(tokens, SportTokens))
             {
                 mapped = TcuMode.Sport;
                 return true;
             }
 
-            // Comfort / Eco / Wet / Strada / Città / Normal / Road / Street / Hybrid / EV
-            if (ContainsAny(n, "comfort", "eco", "wet", "rain", "strada", "citta", "città", "city", "efficiency", "normal", "street", "road", "urban", "tour", "allroad", "snow", "ice", "slippery", "quiet", "hybrid", "recharge", "electric", "range", "save"))
+            // 4. Comfort / Strada / Città / Natural / Normal / GT / Hybrid / EV / AWD
+            if (ContainsAnyPhrase(n, ComfortPhrases) || ContainsAnyToken(tokens, ComfortTokens))
             {
                 mapped = TcuMode.Comfort;
                 return true;
@@ -61,11 +122,24 @@ public static class GameDriveModeMapper
         return false;
     }
 
-    private static bool ContainsAny(string text, params string[] keywords)
+    private static bool ContainsAnyPhrase(string text, string[] phrases)
     {
-        for (var i = 0; i < keywords.Length; i++)
+        for (var i = 0; i < phrases.Length; i++)
         {
-            if (text.Contains(keywords[i], StringComparison.OrdinalIgnoreCase))
+            if (text.Contains(phrases[i], StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsAnyToken(string[] tokens, HashSet<string> keywords)
+    {
+        for (var i = 0; i < tokens.Length; i++)
+        {
+            if (keywords.Contains(tokens[i]))
             {
                 return true;
             }

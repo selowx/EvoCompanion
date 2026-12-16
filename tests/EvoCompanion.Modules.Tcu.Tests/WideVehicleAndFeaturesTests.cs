@@ -568,6 +568,52 @@ public sealed class WideVehicleAndFeaturesTests
         Assert.Equal(TcuMode.Comfort, d4.Mode);
     }
 
+    [Theory]
+    // Collision-sensitive & manufacturer-specific modes across AC EVO cars
+    [InlineData("ECO PRO", TcuMode.Comfort)]
+    [InlineData("PTM Wet", TcuMode.Comfort)]
+    [InlineData("Pioggia", TcuMode.Comfort)]
+    [InlineData("Natural", TcuMode.Comfort)]
+    [InlineData("All-Weather", TcuMode.Comfort)]
+    [InlineData("Advanced Efficiency", TcuMode.Comfort)]
+    [InlineData("Autostrada", TcuMode.Comfort)]
+    [InlineData("Città", TcuMode.Comfort)]
+    [InlineData("eDrive", TcuMode.Comfort)]
+    [InlineData("E-Mode", TcuMode.Comfort)]
+    [InlineData("GT", TcuMode.Comfort)]
+    [InlineData("AWD", TcuMode.Comfort)]
+    [InlineData("STO", TcuMode.Sport)]
+    [InlineData("AWD Sport", TcuMode.Sport)]
+    [InlineData("MDM", TcuMode.Sport)]
+    [InlineData("RS Individual", TcuMode.Sport)]
+    [InlineData("RS Performance", TcuMode.Track)]
+    [InlineData("RS Torque Rear", TcuMode.Track)]
+    [InlineData("Trofeo", TcuMode.Track)]
+    [InlineData("CORSA ESC OFF", TcuMode.Track)]
+    [InlineData("CST Off", TcuMode.Track)]
+    [InlineData("Qualifying", TcuMode.Track)]
+    [InlineData("Sport+", TcuMode.Track)]
+    [InlineData("GT+", TcuMode.Track)]
+    [InlineData("+R", TcuMode.Track)]
+    [InlineData("RWD", TcuMode.Track)]
+    [InlineData("Master", TcuMode.Track)]
+    [InlineData("Nürburgring", TcuMode.Track)]
+    [InlineData("Drag Strip", TcuMode.Track)]
+    public void GameDriveModeMapper_MapsManufacturerModesWithoutSubstringCollisions(string modeName, TcuMode expected)
+    {
+        Assert.True(GameDriveModeMapper.TryMapByName(modeName, out var actual));
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData("Personal")]
+    [InlineData("Profile 1")]
+    [InlineData("Second")]
+    public void GameDriveModeMapper_TokenBoundaryPreventsFalseSubstringMatches(string unknownName)
+    {
+        Assert.False(GameDriveModeMapper.TryMapByName(unknownName, out _));
+    }
+
     private sealed class CallbackWriter(Action<string, string, JsonNode?> onWrite) : ISettingsWriter
     {
         public void SetCarValue(string section, string key, JsonNode? value) => onWrite(section, key, value);
