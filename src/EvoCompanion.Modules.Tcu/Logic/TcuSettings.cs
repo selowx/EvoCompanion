@@ -78,9 +78,9 @@ public sealed record TcuSettings
         AdaptiveRelaxSeconds = double.IsFinite(AdaptiveRelaxSeconds) ? Math.Clamp(AdaptiveRelaxSeconds, 3.0, 120.0) : 15.0,
         FallbackRatioStep = float.IsFinite(FallbackRatioStep) ? Math.Clamp(FallbackRatioStep, 0.55f, 0.95f) : 0.78f,
         SlipThreshold = float.IsFinite(SlipThreshold) ? Math.Clamp(SlipThreshold, 0.03f, 0.80f) : 0.15f,
-        Comfort = Comfort ?? TcuModeProfile.CreateComfort(),
-        Sport = Sport ?? TcuModeProfile.CreateSport(),
-        Track = Track ?? TcuModeProfile.CreateTrack(),
+        Comfort = (Comfort ?? TcuModeProfile.CreateComfort()).WithBrakingDefaultsFor(TcuMode.Comfort),
+        Sport = (Sport ?? TcuModeProfile.CreateSport()).WithBrakingDefaultsFor(TcuMode.Sport),
+        Track = (Track ?? TcuModeProfile.CreateTrack()).WithBrakingDefaultsFor(TcuMode.Track),
         PrndGateMap = PrndGateMap ?? CreateDefaultPrndMap(),
         LearnedRatios = LearnedRatios ?? new Dictionary<int, float>()
     };

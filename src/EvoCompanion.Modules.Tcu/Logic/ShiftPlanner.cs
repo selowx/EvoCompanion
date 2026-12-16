@@ -15,11 +15,14 @@ public sealed class ShiftPlanner
     private const double LowSpeedMinCooldown = 0.20;
     private const double KickdownMinCooldown = 0.15;
     private const float BrakingMinDecelLongG = -0.15f;
+    private const float LightBrakingMaxProjectedRpmRatio = 0.30f;
+    private const float LightBrakingMaxPedal = 0.35f;
     private const float StandingStartMaxSpeedKmh = 3.0f;
     private const float SafetyMinBrake = 0.20f;
     private const float GradeDeadband = 0.035f;
 
     private double _limiterDwell;
+    private double _brakeDwell;
     private double _upDwell;
     private double _downDwell;
     private double _manualLimiterDwell;
@@ -168,23 +171,52 @@ public sealed class ShiftPlanner
         }
 
         // Rule 5: Braking downshift
+        var brakeCooldown = Math.Max(input.Settings.CooldownBrake, input.Profile.EffectiveCooldownBrake);
+        var minBrakeDecelLongG = input.Profile.EffectiveBrakeMinDecelLongG;
+        var requiredBrakeDwell = input.Profile.EffectiveDwellBrake;
+
         if (input.Signals.Braking &&
             frame.LongG < BrakingMinDecelLongG &&
             g > 1 &&
-            !input.DriftHold &&
-            sinceLastShift >= input.Settings.CooldownBrake)
+            !input.DriftHold)
         {
             var maxBrakeR = input.Profile.EffectiveRBrake(input.Settings.ROverRev);
+            var stallGuard = r < input.Curves.EvaluateDown(0f);
+
+            // In calm modes (e.g. Comfort where minBrakeDecelLongG = -0.35 g), gentle braking
+            // avoids aggressive high-RPM engine-braking downshifts until braking is firmer or RPM is low.
+            var lightBrakingOnly = frame.LongG > minBrakeDecelLongG && frame.Brake < LightBrakingMaxPedal;
+            if (lightBrakingOnly && !stallGuard)
+            {
+                maxBrakeR = Math.Min(maxBrakeR, LightBrakingMaxProjectedRpmRatio);
+            }
+
             if (rProjDn <= maxBrakeR)
             {
                 var absOrLock = frame.AbsActive || input.RearLocking;
-                var stallGuard = r < input.Curves.EvaluateDown(0f);
                 if (!absOrLock || stallGuard)
                 {
-                    ResetDwells();
-                    return new ShiftDecision(ShiftDecisionKind.Down, 1, ShiftDecisionReason.BrakingDownshift);
+                    _brakeDwell += dt;
+                    if ((stallGuard || _brakeDwell >= requiredBrakeDwell) &&
+                        sinceLastShift >= brakeCooldown)
+                    {
+                        ResetDwells();
+                        return new ShiftDecision(ShiftDecisionKind.Down, 1, ShiftDecisionReason.BrakingDownshift);
+                    }
+                }
+                else
+                {
+                    _brakeDwell = 0.0;
                 }
             }
+            else
+            {
+                _brakeDwell = 0.0;
+            }
+        }
+        else
+        {
+            _brakeDwell = 0.0;
         }
 
         // Rule 6: Normal upshift
@@ -388,6 +420,7 @@ public sealed class ShiftPlanner
     public void ResetDwells()
     {
         _limiterDwell = 0.0;
+        _brakeDwell = 0.0;
         _upDwell = 0.0;
         _downDwell = 0.0;
         ResetManualDwells();

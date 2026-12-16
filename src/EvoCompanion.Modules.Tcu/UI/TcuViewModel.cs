@@ -99,7 +99,7 @@ public sealed partial class TcuViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _gatesBoundInGame;
     [ObservableProperty] private int _pulseMs = 40;
     [ObservableProperty] private string _upshiftCurveCsv = "0.30, 0.36, 0.48, 0.65, 0.88";
-    [ObservableProperty] private string _downshiftCurveCsv = "0.18, 0.22, 0.30, 0.40, 0.55";
+    [ObservableProperty] private string _downshiftCurveCsv = "0.18, 0.22, 0.30, 0.36, 0.46";
     [ObservableProperty] private string _bindingConflictWarning = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private bool _hasActiveCar;

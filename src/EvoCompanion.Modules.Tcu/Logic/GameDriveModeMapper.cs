@@ -2,14 +2,14 @@ namespace EvoCompanion.Modules.Tcu.Logic;
 
 public static class GameDriveModeMapper
 {
-    public static bool TryMap(string? modeName, int? modeIndex, int? modeMax, out TcuMode mapped, bool reverseIndexOrder = false)
+    public static bool TryMapByName(string? modeName, out TcuMode mapped)
     {
         if (!string.IsNullOrWhiteSpace(modeName))
         {
             var n = modeName.Trim();
 
-            // Track / Race / Corsa / RS2 / Sport+
-            if (ContainsAny(n, "track", "race", "corsa", "rs2", "sport+", "sport plus", "competizione", "quali", "cup", "attack", "pro", "drift"))
+            // Track / Race / Corsa / Pista / RS2 / Sport+ / ESC Off
+            if (ContainsAny(n, "track", "race", "corsa", "pista", "rs2", "sport+", "sport plus", "gt+", "gt plus", "competizione", "quali", "cup", "attack", "pro", "drift", "esc off", "ct off"))
             {
                 mapped = TcuMode.Track;
                 return true;
@@ -22,12 +22,23 @@ public static class GameDriveModeMapper
                 return true;
             }
 
-            // Comfort / Eco / Wet / Strada / Normal / Road / Street
-            if (ContainsAny(n, "comfort", "eco", "wet", "rain", "strada", "efficiency", "normal", "street", "road", "urban", "tour", "allroad", "snow"))
+            // Comfort / Eco / Wet / Strada / Città / Normal / Road / Street / Hybrid / EV
+            if (ContainsAny(n, "comfort", "eco", "wet", "rain", "strada", "citta", "città", "city", "efficiency", "normal", "street", "road", "urban", "tour", "allroad", "snow", "ice", "slippery", "quiet", "hybrid", "recharge", "electric", "range", "save"))
             {
                 mapped = TcuMode.Comfort;
                 return true;
             }
+        }
+
+        mapped = TcuMode.Comfort;
+        return false;
+    }
+
+    public static bool TryMap(string? modeName, int? modeIndex, int? modeMax, out TcuMode mapped, bool reverseIndexOrder = false)
+    {
+        if (TryMapByName(modeName, out mapped))
+        {
+            return true;
         }
 
         if (modeIndex.HasValue && modeMax.HasValue && modeMax.Value > 0)

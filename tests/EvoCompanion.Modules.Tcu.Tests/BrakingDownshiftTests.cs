@@ -116,4 +116,94 @@ public sealed class BrakingDownshiftTests
         Assert.Equal(ShiftDecisionKind.Down, dec2.Kind);
         Assert.Equal(ShiftDecisionReason.BrakingDownshift, dec2.Reason);
     }
+
+    [Fact]
+    public void ComfortBraking_LightBrakeHoldsGear_AndFirmBrakingDownshiftsCalmly()
+    {
+        var settings = new TcuSettings { Mode = TcuMode.Comfort }.Clamp();
+        var profile = settings.GetProfile(TcuMode.Comfort);
+        var curves = profile.CreateEffectiveCurves();
+        var learner = CreateLearner();
+        var conditioner = new SignalConditioner();
+        var planner = new ShiftPlanner();
+
+        // 1) Light braking (Brake=0.20, LongG=-0.22g) in 5th at r=0.33 (rProjDn=0.41) -> should NOT aggressively downshift
+        for (var i = 0; i < 60; i++)
+        {
+            var t = i * 0.01;
+            var fLight = new TelemetryFrame
+            {
+                Timestamp = t,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                Gear = 5,
+                SpeedKmh = 108f,
+                Rpm = 108f * 31.35f, // 3386 / 10249 = 0.330, 4th proj = 0.413
+                MaxRpm = 10249f,
+                Throttle = 0f,
+                Brake = 0.20f,
+                LongG = -0.22f
+            };
+            var sig = conditioner.Update(in fLight, t, 0.01);
+            var dec = planner.Evaluate(new PlannerInput
+            {
+                Time = t, Dt = 0.01, Frame = fLight, Signals = sig, Settings = settings, Profile = profile,
+                Curves = curves, Learner = learner, Holds = TcuHoldFlags.Braking,
+                LastShiftTime = -10, LastUpshiftTime = -10, MaxGear = 6, EffectiveMode = TcuMode.Comfort
+            });
+            Assert.Equal(ShiftDecisionKind.None, dec.Kind);
+        }
+
+        // 2) Firm braking in Comfort: stays below EffectiveRBrake (0.42) and spaces shifts >= 0.65 s apart
+        var gear = 6;
+        var speed = 175f;
+        var lastShift = -10.0;
+        var shiftTimes = new List<double>();
+        const double dt = 0.01;
+
+        for (var i = 0; i < 600; i++)
+        {
+            var t = 10.0 + i * dt;
+            speed = Math.Max(20f, speed - 26f * (float)dt);
+            learner.TryGetValidRatio(gear, out var k);
+            var fFirm = new TelemetryFrame
+            {
+                Timestamp = t,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                Gear = gear,
+                SpeedKmh = speed,
+                Rpm = speed * k,
+                MaxRpm = 10249f,
+                Throttle = 0f,
+                Brake = 0.70f,
+                LongG = -0.75f
+            };
+
+            var sig = conditioner.Update(in fFirm, t, dt);
+            var dec = planner.Evaluate(new PlannerInput
+            {
+                Time = t, Dt = dt, Frame = fFirm, Signals = sig, Settings = settings, Profile = profile,
+                Curves = curves, Learner = learner, Holds = TcuHoldFlags.Braking,
+                LastShiftTime = lastShift, LastUpshiftTime = -10, MaxGear = 6, EffectiveMode = TcuMode.Comfort
+            });
+
+            if (dec.Kind == ShiftDecisionKind.Down && dec.Reason == ShiftDecisionReason.BrakingDownshift)
+            {
+                Assert.True(planner.LastProjDown <= profile.EffectiveRBrake(settings.ROverRev) + 1e-4f,
+                    $"Comfort braking downshift projected too high: {planner.LastProjDown:F3}");
+                if (shiftTimes.Count > 0)
+                {
+                    Assert.True(t - shiftTimes[^1] >= 0.65 - 1e-6,
+                        $"Comfort braking downshifts too close together: {t - shiftTimes[^1]:F3}s");
+                }
+
+                shiftTimes.Add(t);
+                gear--;
+                lastShift = t;
+            }
+        }
+
+        Assert.NotEmpty(shiftTimes);
+    }
 }

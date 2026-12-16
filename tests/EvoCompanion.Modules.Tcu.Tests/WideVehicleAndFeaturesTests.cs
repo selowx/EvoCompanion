@@ -444,4 +444,132 @@ public sealed class WideVehicleAndFeaturesTests
             Assert.Null(learnedMax);
         }
     }
+
+    [Fact]
+    public void TcuModule_SyncedTrackMode_PreservedAcrossBackgroundProfileSavesAndTransientBlankName()
+    {
+        var clock = new ManualClock(0.0);
+        var hub = new TelemetryHub();
+        var diag = new DiagnosticsHub(clock);
+        var sink = new RecordingSink();
+        var globalModules = new JsonObject();
+        var carModules = new JsonObject();
+        var settingsView = new LayeredSettingsView(() => globalModules, () => carModules);
+
+        // Simulate real ProfileManager behavior: SetCarValue mutates car profile and invalidates LayeredSettingsView
+        var writer = new CallbackWriter((section, key, val) =>
+        {
+            if (carModules[section] is not JsonObject sec)
+            {
+                sec = new JsonObject();
+                carModules[section] = sec;
+            }
+
+            sec[key] = val?.DeepClone();
+            settingsView.Invalidate();
+        });
+
+        var host = new ModuleHost(clock, hub, _ => sink, diag, settingsView, writer, NullLoggerFactory.Instance);
+        host.Add(new TcuModule());
+        host.StartAll();
+
+        hub.PublishSession(new SessionInfo("lamborghini_temerario", "Lamborghini Temerario", "eifel", 10249f, 8, null));
+
+        // 1) AC EVO reports CORSA (index 0 of 0..3 descending order) -> TCU syncs to Track
+        for (var i = 0; i < 10; i++)
+        {
+            clock.Advance(0.02);
+            hub.Publish(TelemetryFrame.Empty with
+            {
+                Sequence = i + 1,
+                Timestamp = clock.Now,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                Gear = 2,
+                Rpm = 3500f,
+                MaxRpm = 10249f,
+                SpeedKmh = 55f,
+                Throttle = 0.20f,
+                PerformanceModeName = "CORSA",
+                PerformanceModeIndex = 0,
+                PerformanceModeMax = 3
+            });
+            host.Tick();
+        }
+
+        Assert.True(diag.TryGet<TcuDiagnostics>(TcuModule.ModuleId, out var d1) && d1 is not null);
+        Assert.Equal(TcuMode.Track, d1.Mode);
+
+        // 2) Background car-profile write (like GearRatioLearner or FfbModule saving) triggers OnSettingsChanged()
+        writer.SetCarValue("ffb", "recommendedGainPct", JsonValue.Create(80.0));
+        clock.Advance(0.02);
+        hub.Publish(TelemetryFrame.Empty with
+        {
+            Sequence = 100,
+            Timestamp = clock.Now,
+            Status = GameStatus.Live,
+            IsFresh = true,
+            Gear = 2,
+            Rpm = 3500f,
+            MaxRpm = 10249f,
+            SpeedKmh = 55f,
+            Throttle = 0.20f,
+            PerformanceModeName = "CORSA",
+            PerformanceModeIndex = 0,
+            PerformanceModeMax = 3
+        });
+        host.Tick();
+
+        Assert.True(diag.TryGet<TcuDiagnostics>(TcuModule.ModuleId, out var d2) && d2 is not null);
+        Assert.Equal(TcuMode.Track, d2.Mode);
+
+        // 3) Transient blank PerformanceModeName with unchanged index=0 must NOT drop Track back to Comfort
+        clock.Advance(0.02);
+        hub.Publish(TelemetryFrame.Empty with
+        {
+            Sequence = 101,
+            Timestamp = clock.Now,
+            Status = GameStatus.Live,
+            IsFresh = true,
+            Gear = 2,
+            Rpm = 3500f,
+            MaxRpm = 10249f,
+            SpeedKmh = 55f,
+            Throttle = 0.20f,
+            PerformanceModeName = "",
+            PerformanceModeIndex = 0,
+            PerformanceModeMax = 3
+        });
+        host.Tick();
+
+        Assert.True(diag.TryGet<TcuDiagnostics>(TcuModule.ModuleId, out var d3) && d3 is not null);
+        Assert.Equal(TcuMode.Track, d3.Mode);
+
+        // 4) Switching car drive mode to STRADA (index 2) cleanly switches TCU to Comfort
+        clock.Advance(0.02);
+        hub.Publish(TelemetryFrame.Empty with
+        {
+            Sequence = 102,
+            Timestamp = clock.Now,
+            Status = GameStatus.Live,
+            IsFresh = true,
+            Gear = 2,
+            Rpm = 3500f,
+            MaxRpm = 10249f,
+            SpeedKmh = 55f,
+            Throttle = 0.20f,
+            PerformanceModeName = "STRADA",
+            PerformanceModeIndex = 2,
+            PerformanceModeMax = 3
+        });
+        host.Tick();
+
+        Assert.True(diag.TryGet<TcuDiagnostics>(TcuModule.ModuleId, out var d4) && d4 is not null);
+        Assert.Equal(TcuMode.Comfort, d4.Mode);
+    }
+
+    private sealed class CallbackWriter(Action<string, string, JsonNode?> onWrite) : ISettingsWriter
+    {
+        public void SetCarValue(string section, string key, JsonNode? value) => onWrite(section, key, value);
+    }
 }

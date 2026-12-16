@@ -4,6 +4,7 @@ using EvoCompanion.Core.Input;
 using EvoCompanion.Core.Modules;
 using EvoCompanion.Core.Telemetry;
 using EvoCompanion.Modules.Tcu.Logic;
+using Microsoft.Extensions.Logging;
 
 namespace EvoCompanion.Modules.Tcu;
 
@@ -33,6 +34,11 @@ public sealed class TcuModule : IModule
     private double _lastGameAutoShifterWarnTime = double.NegativeInfinity;
     private string? _lastGameModeName;
     private int? _lastGameModeIndex;
+    private bool? _inferredReverseIndexOrder;
+    private bool _hasLoadedSettings;
+    private TcuMode _lastConfiguredMode = TcuMode.Comfort;
+    private bool _lastSyncWithGameDriveMode = true;
+    private bool _lastReverseGameDriveModeOrder;
     private string _currentCarId = string.Empty;
     private string _currentCarDisplayName = string.Empty;
     private int? _currentSessionMaxGear;
@@ -89,6 +95,8 @@ public sealed class TcuModule : IModule
         _executor.Reset();
         _lastGameModeName = null;
         _lastGameModeIndex = null;
+        _inferredReverseIndexOrder = null;
+        _hasLoadedSettings = false;
         _lastGameAutoShifterWarnTime = double.NegativeInfinity;
         _currentCarId = session.CarId ?? string.Empty;
         _currentCarDisplayName = session.CarDisplayName ?? string.Empty;
@@ -171,25 +179,49 @@ public sealed class TcuModule : IModule
         if (_settings.SyncWithGameDriveMode &&
             frame.Status == GameStatus.Live &&
             frame.IsFresh &&
-            (frame.PerformanceModeName is not null || frame.PerformanceModeIndex.HasValue))
+            (!string.IsNullOrWhiteSpace(frame.PerformanceModeName) || frame.PerformanceModeIndex.HasValue))
         {
-            var gameModeChanged =
-                !string.Equals(frame.PerformanceModeName, _lastGameModeName, StringComparison.Ordinal) ||
-                frame.PerformanceModeIndex != _lastGameModeIndex;
+            var incomingName = string.IsNullOrWhiteSpace(frame.PerformanceModeName)
+                ? null
+                : frame.PerformanceModeName.Trim();
+            var indexChanged = frame.PerformanceModeIndex != _lastGameModeIndex;
+            var nameChanged = !string.Equals(incomingName, _lastGameModeName, StringComparison.Ordinal);
 
-            if (gameModeChanged)
+            // Ignore transient blanking of PerformanceModeName when the index itself has not changed
+            var transientBlankName = incomingName is null && !indexChanged && _lastGameModeName is not null;
+
+            if ((indexChanged || nameChanged) && !transientBlankName)
             {
-                _lastGameModeName = frame.PerformanceModeName;
+                _lastGameModeName = incomingName;
                 _lastGameModeIndex = frame.PerformanceModeIndex;
 
+                // Infer ascending vs descending index order from explicit named modes (e.g. Temerario: 0 = CORSA, max = 3)
+                if (incomingName is not null &&
+                    frame.PerformanceModeIndex is { } pIdx &&
+                    frame.PerformanceModeMax is { } pMax &&
+                    pMax >= 2 &&
+                    GameDriveModeMapper.TryMapByName(incomingName, out var namedMode))
+                {
+                    if ((pIdx == 0 && namedMode == TcuMode.Track) || (pIdx == pMax && namedMode == TcuMode.Comfort))
+                    {
+                        _inferredReverseIndexOrder = true;
+                    }
+                    else if ((pIdx == 0 && namedMode == TcuMode.Comfort) || (pIdx == pMax && namedMode == TcuMode.Track))
+                    {
+                        _inferredReverseIndexOrder = false;
+                    }
+                }
+
+                var effectiveReverseOrder = _settings.ReverseGameDriveModeOrder || (_inferredReverseIndexOrder ?? false);
                 if (GameDriveModeMapper.TryMap(
-                        frame.PerformanceModeName,
+                        incomingName,
                         frame.PerformanceModeIndex,
                         frame.PerformanceModeMax,
                         out var syncedMode,
-                        _settings.ReverseGameDriveModeOrder) &&
+                        effectiveReverseOrder) &&
                     syncedMode != _activeMode)
                 {
+                    var prevMode = _activeMode;
                     _activeMode = syncedMode;
                     _selector = syncedMode switch
                     {
@@ -200,6 +232,17 @@ public sealed class TcuModule : IModule
                     _adaptive.Reset();
                     _effectiveMode = _activeMode;
                     RebuildCurves();
+
+                    if (_ctx.Logger.IsEnabled(Microsoft.Extensions.Logging.LogLevel.Information))
+                    {
+                        _ctx.Logger.LogInformation(
+                            "TCU drive mode synced: {PrevMode} -> {NewMode} (game='{Name}', idx={Idx}/{Max}).",
+                            prevMode,
+                            syncedMode,
+                            incomingName ?? string.Empty,
+                            frame.PerformanceModeIndex,
+                            frame.PerformanceModeMax);
+                    }
                 }
             }
         }
@@ -359,15 +402,38 @@ public sealed class TcuModule : IModule
         }
 
         _settings = _ctx.Settings.Get<TcuSettings>(ModuleId).Clamp();
-        _activeMode = _settings.Mode;
-        _effectiveMode = _activeMode;
-        _adaptive.Reset();
-        _selector = _activeMode switch
+
+        var isFirstLoad = !_hasLoadedSettings;
+        var configuredModeChanged = isFirstLoad || _settings.Mode != _lastConfiguredMode;
+        var syncToggledOn = !isFirstLoad && _settings.SyncWithGameDriveMode && !_lastSyncWithGameDriveMode;
+        var reverseOrderChanged = !isFirstLoad && _settings.ReverseGameDriveModeOrder != _lastReverseGameDriveModeOrder;
+
+        _hasLoadedSettings = true;
+        _lastConfiguredMode = _settings.Mode;
+        _lastSyncWithGameDriveMode = _settings.SyncWithGameDriveMode;
+        _lastReverseGameDriveModeOrder = _settings.ReverseGameDriveModeOrder;
+
+        // Only reset runtime active mode on initial load or when the user explicitly changed the configured Mode.
+        // Background car-profile saves (e.g. learned gear ratios or FFB stats) also trigger OnSettingsChanged()
+        // and MUST NOT clobber the active in-game synced drive mode (e.g. Track -> Comfort).
+        if (configuredModeChanged)
         {
-            TcuMode.Sport => TcuSelector.S,
-            TcuMode.Track => TcuSelector.T,
-            _ => TcuSelector.D
-        };
+            _activeMode = _settings.Mode;
+            _effectiveMode = _activeMode;
+            _adaptive.Reset();
+            _selector = _activeMode switch
+            {
+                TcuMode.Sport => TcuSelector.S,
+                TcuMode.Track => TcuSelector.T,
+                _ => TcuSelector.D
+            };
+        }
+
+        if (isFirstLoad || syncToggledOn || reverseOrderChanged)
+        {
+            _lastGameModeName = null;
+            _lastGameModeIndex = null;
+        }
 
         RebuildCurves();
     }
