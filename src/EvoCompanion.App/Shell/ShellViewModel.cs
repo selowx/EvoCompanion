@@ -601,37 +601,65 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void StartLearningInput(BindingRowViewModel row)
     {
+        if (ReferenceEquals(_learningRow, row))
+        {
+            CancelLearning("Binding cancelled.");
+            return;
+        }
+
         CancelLearning(null);
         _learningRow = row;
         row.IsLearning = true;
-        row.BindingSummary = "Press a key, wheel button, or move an axis (10s)...";
+        row.BindingSummary = "Press button/key (hold 2+ for combo, release to save)...";
         _learnTimeoutTimer.Start();
 
-        _app.InputService.BeginLearn(learned =>
-        {
-            Application.Current?.Dispatcher.BeginInvoke(() =>
+        _app.InputService.BeginLearn(
+            learned =>
             {
-                _learnTimeoutTimer.Stop();
-                if (_learningRow is null)
+                Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    _learnTimeoutTimer.Stop();
+                    if (_learningRow is null)
+                    {
+                        return;
+                    }
+
+                    var target = _learningRow;
+                    _learningRow = null;
+                    target.IsLearning = false;
+
+                    var updatedInputs = new Dictionary<string, List<InputBinding>>(_app.Bindings.Inputs, StringComparer.Ordinal)
+                    {
+                        [target.InputId] = [learned]
+                    };
+
+                    _app.SaveBindings(_app.Bindings with { Inputs = updatedInputs });
+                    target.BindingSummary = FormatInputBinding(learned);
+                    FirstRunWizard.RefreshReadiness();
+                    NotificationBanner = $"Bound '{target.DisplayName}' to {target.BindingSummary}.";
+                });
+            },
+            allowCombos: true,
+            onProgress: parts =>
+            {
+                if (parts.Count == 0)
                 {
                     return;
                 }
 
-                var target = _learningRow;
-                _learningRow = null;
-                target.IsLearning = false;
+                var preview = FormatComboParts(parts);
+                var hint = parts.Count == 1
+                    ? $"Holding: {preview} + ... (release to save)"
+                    : $"Holding: {preview} (release to save)";
 
-                var updatedInputs = new Dictionary<string, List<InputBinding>>(_app.Bindings.Inputs, StringComparer.Ordinal)
+                Application.Current?.Dispatcher.BeginInvoke(() =>
                 {
-                    [target.InputId] = [learned]
-                };
-
-                _app.SaveBindings(_app.Bindings with { Inputs = updatedInputs });
-                target.BindingSummary = FormatInputBinding(learned);
-                FirstRunWizard.RefreshReadiness();
-                NotificationBanner = $"Bound '{target.InputId}' to {target.BindingSummary}.";
+                    if (_learningRow is not null && _learningRow.IsLearning)
+                    {
+                        _learningRow.BindingSummary = hint;
+                    }
+                });
             });
-        });
     }
 
     private void StartLearningActionKey(ActionBindingRowViewModel row)
@@ -856,8 +884,46 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         KeyInputBinding kb => $"Key {KeyNameHelper.FormatKey(kb.ScanCode, kb.Extended)}",
         DirectInputButtonBinding db => $"DI Btn {db.Button} ({db.DeviceId[..Math.Min(8, db.DeviceId.Length)]})",
         DirectInputAxisBinding da => $"DI Axis {da.Axis} ({da.DeviceId[..Math.Min(8, da.DeviceId.Length)]})",
+        ComboInputBinding cb => FormatComboParts(cb.Parts),
         _ => binding.ToString() ?? string.Empty
     };
+
+    private static string FormatComboParts(IReadOnlyList<InputBinding> parts)
+    {
+        if (parts is null || parts.Count == 0)
+        {
+            return "Unbound";
+        }
+
+        if (parts.Count == 1)
+        {
+            return FormatInputBinding(parts[0]);
+        }
+
+        // Compact format when all buttons belong to the same DirectInput device: "DI Btn 15 + Btn 13 (63d5d730)"
+        if (parts[0] is DirectInputButtonBinding firstDi)
+        {
+            var sameDevice = true;
+            for (var i = 1; i < parts.Count; i++)
+            {
+                if (parts[i] is not DirectInputButtonBinding other ||
+                    !string.Equals(other.DeviceId, firstDi.DeviceId, StringComparison.OrdinalIgnoreCase))
+                {
+                    sameDevice = false;
+                    break;
+                }
+            }
+
+            if (sameDevice)
+            {
+                var shortId = firstDi.DeviceId[..Math.Min(8, firstDi.DeviceId.Length)];
+                var buttons = string.Join(" + ", parts.Select(p => $"Btn {((DirectInputButtonBinding)p).Button}"));
+                return $"DI {buttons} ({shortId})";
+            }
+        }
+
+        return string.Join(" + ", parts.Select(FormatInputBinding));
+    }
 
     private static (string Kind, string Arg) DescribeOutputBinding(OutputBinding? binding) => binding switch
     {

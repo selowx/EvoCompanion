@@ -388,4 +388,27 @@ public sealed class OverrideStateMachineTests
         Assert.Equal(TcuMode.Sport, mode);
         Assert.Equal(TcuState.Auto, sm.State);
     }
+
+    [Fact]
+    public void ModeCycleCombo_ImmediateInGameGearJumpWithinGraceWindow_StaysAuto()
+    {
+        var sm = new OverrideStateMachine();
+        var state = new DictInputState();
+        var settings = new TcuSettings();
+        var sel = TcuSelector.D;
+        var mode = TcuMode.Comfort;
+        var sig = default(ConditionedSignals);
+
+        sm.Update(1.00, LiveFrame(3), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+
+        // User triggers mode_cycle via Wheel Btn + Paddle Up combo
+        sm.Update(2.00, LiveFrame(3), in sig, [new LogicalInputEvent("tcu.mode_cycle", LogicalInputEventType.Pressed, 1f, 2.00)], state, settings, false, ref sel, ref mode, out var modeChanged, out _, out _);
+        Assert.True(modeChanged);
+        Assert.Equal(TcuMode.Sport, mode);
+        Assert.Equal(TcuState.Auto, sm.State);
+
+        // 50 ms later AC EVO shifts 3 -> 4 from the physical paddle press -> stays Auto (not trapped in ManualTemp)
+        sm.Update(2.05, LiveFrame(4), in sig, [], state, settings, false, ref sel, ref mode, out _, out _, out _);
+        Assert.Equal(TcuState.Auto, sm.State);
+    }
 }

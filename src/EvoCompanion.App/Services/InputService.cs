@@ -21,6 +21,8 @@ public sealed class InputService : IDisposable
     private readonly object _learnLock = new();
     private BindingLearner? _activeLearner;
     private Action<InputBinding>? _onLearned;
+    private Action<IReadOnlyList<InputBinding>>? _onLearnProgress;
+    private int _lastProgressCount;
 
     public InputService(
         BindingsFile bindings,
@@ -68,12 +70,17 @@ public sealed class InputService : IDisposable
         _router.UpdateBindings(bindings.Inputs, ExtractPassthrough(bindings));
     }
 
-    public void BeginLearn(Action<InputBinding> onLearned)
+    public void BeginLearn(
+        Action<InputBinding> onLearned,
+        bool allowCombos = false,
+        Action<IReadOnlyList<InputBinding>>? onProgress = null)
     {
         lock (_learnLock)
         {
-            _activeLearner = new BindingLearner();
+            _activeLearner = new BindingLearner(allowCombos);
             _onLearned = onLearned;
+            _onLearnProgress = onProgress;
+            _lastProgressCount = 0;
         }
     }
 
@@ -83,6 +90,8 @@ public sealed class InputService : IDisposable
         {
             _activeLearner = null;
             _onLearned = null;
+            _onLearnProgress = null;
+            _lastProgressCount = 0;
         }
     }
 
@@ -99,20 +108,45 @@ public sealed class InputService : IDisposable
     {
         Action<InputBinding>? callback = null;
         InputBinding? learned = null;
+        Action<IReadOnlyList<InputBinding>>? progressCallback = null;
+        InputBinding[]? progressSnapshot = null;
+        var consumedByLearner = false;
 
         lock (_learnLock)
         {
-            if (_activeLearner is not null && _activeLearner.TryFeed(in raw, out learned) && learned is not null)
+            if (_activeLearner is not null)
             {
-                callback = _onLearned;
-                _activeLearner = null;
-                _onLearned = null;
+                consumedByLearner = true;
+                if (_activeLearner.TryFeed(in raw, out learned) && learned is not null)
+                {
+                    callback = _onLearned;
+                    _activeLearner = null;
+                    _onLearned = null;
+                    _onLearnProgress = null;
+                    _lastProgressCount = 0;
+                }
+                else if (_onLearnProgress is not null && _activeLearner.CapturedParts.Count != _lastProgressCount)
+                {
+                    _lastProgressCount = _activeLearner.CapturedParts.Count;
+                    progressCallback = _onLearnProgress;
+                    progressSnapshot = [.. _activeLearner.CapturedParts];
+                }
             }
         }
 
         if (callback is not null && learned is not null)
         {
             callback(learned);
+            return;
+        }
+
+        if (progressCallback is not null && progressSnapshot is not null)
+        {
+            progressCallback(progressSnapshot);
+        }
+
+        if (consumedByLearner)
+        {
             return;
         }
 

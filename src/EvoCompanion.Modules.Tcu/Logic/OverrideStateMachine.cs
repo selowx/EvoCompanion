@@ -7,6 +7,7 @@ public sealed class OverrideStateMachine
 {
     public const double YieldNeutralReleaseSeconds = 0.30;
     public const double ParkedNeutralMinSeconds = 0.45;
+    public const double ModeCycleGearGraceSeconds = 0.35;
 
     private static readonly string[] GateInputIds =
     [
@@ -22,6 +23,7 @@ public sealed class OverrideStateMachine
     private bool _paddleHoldConsumed;
     private double _lastSinglePaddleTime = double.NegativeInfinity;
     private double _lastPaddleDownTime = double.NegativeInfinity;
+    private double _lastModeCycleTime = double.NegativeInfinity;
     private double _nonForwardSince = double.PositiveInfinity;
     private TcuState _stateBeforeSinglePaddle = TcuState.Auto;
     private bool _bothPaddlesConsumed;
@@ -172,6 +174,7 @@ public sealed class OverrideStateMachine
                 _ => TcuSelector.D
             };
             modeChanged = true;
+            _lastModeCycleTime = time;
         }
 
         if (manualTogglePressed)
@@ -317,11 +320,14 @@ public sealed class OverrideStateMachine
         }
 
         // Unexpected telemetry gear change (unbound paddles / keyboard)
-        // Do not enter ManualTemp when simply shifting N/R -> 1st to drive off.
+        // Do not enter ManualTemp when simply shifting N/R -> 1st to drive off, or immediately after a
+        // paddle-based mode_cycle combo where AC EVO may still have seen the physical paddle press.
+        var recentModeCycle = (time - _lastModeCycleTime) <= ModeCycleGearGraceSeconds;
         if (_state == TcuState.Auto &&
             _lastObservedGear != int.MinValue &&
             frame.Gear != _lastObservedGear &&
             !engagedFirstFromNeutralOrReverse &&
+            !recentModeCycle &&
             !executorPendingOrRecent)
         {
             _state = TcuState.ManualTemp;
@@ -365,6 +371,7 @@ public sealed class OverrideStateMachine
         _paddleHoldConsumed = false;
         _lastSinglePaddleTime = double.NegativeInfinity;
         _lastPaddleDownTime = double.NegativeInfinity;
+        _lastModeCycleTime = double.NegativeInfinity;
         _nonForwardSince = double.PositiveInfinity;
         _stateBeforeSinglePaddle = TcuState.Auto;
         _bothPaddlesConsumed = false;

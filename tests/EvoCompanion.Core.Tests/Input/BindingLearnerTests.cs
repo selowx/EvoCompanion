@@ -49,4 +49,27 @@ public sealed class BindingLearnerTests
         Assert.Equal("pedals", da.DeviceId);
         Assert.Equal(2, da.Axis);
     }
+
+    [Fact]
+    public void TryFeed_AllowCombos_SinglePressAndReleaseLearnsSingle_AndChordLearnsCombo()
+    {
+        var learner = new BindingLearner(allowCombos: true);
+
+        // Single button: press does not commit yet; release commits DirectInputButtonBinding
+        Assert.False(learner.TryFeed(new RawInputEvent(RawInputSourceKind.DirectInputButton, "moza", 15, 1f, 1.0), out _));
+        Assert.Single(learner.CapturedParts);
+        Assert.True(learner.TryFeed(new RawInputEvent(RawInputSourceKind.DirectInputButton, "moza", 15, 0f, 1.1), out var single));
+        Assert.Equal(new DirectInputButtonBinding("moza", 15), single);
+
+        // Multi-button combo: hold 15, press 13, release 13 -> commits ComboInputBinding([15, 13])
+        Assert.False(learner.TryFeed(new RawInputEvent(RawInputSourceKind.DirectInputButton, "moza", 15, 1f, 2.0), out _));
+        Assert.False(learner.TryFeed(new RawInputEvent(RawInputSourceKind.DirectInputButton, "moza", 13, 1f, 2.1), out _));
+        Assert.Equal(2, learner.CapturedParts.Count);
+        Assert.True(learner.TryFeed(new RawInputEvent(RawInputSourceKind.DirectInputButton, "moza", 13, 0f, 2.2), out var learned));
+
+        var combo = Assert.IsType<ComboInputBinding>(learned);
+        Assert.Equal(2, combo.Parts.Count);
+        Assert.Equal(new DirectInputButtonBinding("moza", 15), combo.Parts[0]);
+        Assert.Equal(new DirectInputButtonBinding("moza", 13), combo.Parts[1]);
+    }
 }
