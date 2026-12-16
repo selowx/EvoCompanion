@@ -151,4 +151,101 @@ public sealed class SlipDetectorTests
 
         Assert.True(SlipDetector.IsRearLocking(in frontLock, settings));
     }
+
+    [Fact]
+    public void AutoDrift_CounterSteerAndTransitionLinger_EngagesWithoutManualDriftMode_AndIgnoresGripCornering()
+    {
+        var learner = new GearRatioLearner();
+        var settings = new TcuSettings { AutoDriftDetectionEnabled = true, DriftMode = false };
+        var slip = new SlipDetector();
+        var sig = default(ConditionedSignals);
+
+        // 1) Hard grip cornering (1.2 g right, steering right, 4 deg body slip) -> must NOT engage drift hold
+        for (var i = 0; i < 60; i++)
+        {
+            var fGrip = new TelemetryFrame
+            {
+                Timestamp = i * 0.01,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                Gear = 3,
+                SpeedKmh = 110f,
+                Rpm = 5500f,
+                MaxRpm = 7500f,
+                Throttle = 0.85f,
+                LatG = +1.2f,
+                SteerNormalized = +0.28f, // steering INTO the right turn
+                BodySlipDeg = 4.0f
+            };
+            slip.Update(in fGrip, in sig, learner, settings, 0.01);
+            Assert.False(slip.IsDriftHold);
+        }
+
+        // 2) Counter-steer drift (right-hand drift: LatG > 0, Steer < 0, BodySlipDeg = 14 deg) -> engages within ~0.20 s
+        for (var i = 0; i < 25; i++)
+        {
+            var fDrift = new TelemetryFrame
+            {
+                Timestamp = 1.0 + i * 0.01,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                Gear = 2,
+                SpeedKmh = 70f,
+                Rpm = 6800f,
+                MaxRpm = 7500f,
+                Throttle = 0.90f,
+                LatG = +0.65f,
+                SteerNormalized = -0.35f, // counter-steering left!
+                BodySlipDeg = 14.0f
+            };
+            slip.Update(in fDrift, in sig, learner, settings, 0.01);
+        }
+
+        Assert.True(slip.IsAutoDriftActive);
+        Assert.True(slip.IsDriftHold);
+
+        // 3) Brief 0.40 s transition (passing through 0 deg slip) -> stays held!
+        for (var i = 0; i < 40; i++)
+        {
+            var fTrans = new TelemetryFrame
+            {
+                Timestamp = 2.0 + i * 0.01,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                Gear = 2,
+                SpeedKmh = 68f,
+                Rpm = 6500f,
+                MaxRpm = 7500f,
+                Throttle = 0.70f,
+                LatG = 0.0f,
+                SteerNormalized = 0.0f,
+                BodySlipDeg = 2.0f
+            };
+            slip.Update(in fTrans, in sig, learner, settings, 0.01);
+            Assert.True(slip.IsDriftHold);
+        }
+
+        // 4) Straightened out for another 0.45 s (total 0.85 s > 0.75 s linger) -> releases cleanly!
+        for (var i = 0; i < 45; i++)
+        {
+            var fStraight = new TelemetryFrame
+            {
+                Timestamp = 2.40 + i * 0.01,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                Gear = 2,
+                SpeedKmh = 75f,
+                Rpm = 6000f,
+                MaxRpm = 7500f,
+                Throttle = 0.80f,
+                LatG = 0.05f,
+                SteerNormalized = 0.01f,
+                BodySlipDeg = 1.0f
+            };
+            slip.Update(in fStraight, in sig, learner, settings, 0.01);
+        }
+
+        Assert.False(slip.IsAutoDriftActive);
+        Assert.False(slip.IsDriftHold);
+    }
 }

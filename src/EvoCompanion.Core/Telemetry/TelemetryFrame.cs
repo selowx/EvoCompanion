@@ -33,4 +33,5 @@ public sealed record TelemetryFrame
     public bool GameAutoShifterOn { get; init; }
     public float? CarFfbMultiplier { get; init; }
     public float? PitchRad { get; init; }
+    public float? BodySlipDeg { get; init; }
 }

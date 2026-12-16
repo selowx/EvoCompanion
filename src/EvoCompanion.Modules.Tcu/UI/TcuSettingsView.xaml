@@ -114,9 +114,12 @@
                             <CheckBox Content="Suspend auto-shifting in pit lane"
                                       IsChecked="{Binding SuspendInPit}" Margin="0,5"
                                       ToolTip="Pauses automatic shifting while inside the pit lane." />
-                            <CheckBox Content="Drift Mode"
+                            <CheckBox Content="Auto-drift gear hold"
+                                      IsChecked="{Binding AutoDriftDetectionEnabled}" Margin="0,5"
+                                      ToolTip="Automatically detects sustained drifts using body slip angle and counter-steering, holding your gear (including across transitions) without needing to toggle Drift Mode." />
+                            <CheckBox Content="Force Drift Mode"
                                       IsChecked="{Binding DriftMode}" Margin="0,5"
-                                      ToolTip="Holds your current gear during high-LatG slides and disables redline limiter auto-upshifts." />
+                                      ToolTip="Stricter manual drift override: holds your current gear on any high-LatG wheelspin slide and disables redline limiter auto-upshifts." />
                         </StackPanel>
                     </Grid>
                 </StackPanel>

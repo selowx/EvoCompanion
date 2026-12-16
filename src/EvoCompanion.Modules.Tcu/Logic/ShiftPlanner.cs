@@ -4,6 +4,10 @@ public sealed class ShiftPlanner
 {
     private const double LimiterHoldSeconds = 0.15;
     private const double NativeLimiterHoldSeconds = 0.05;
+    private const double WheelspinLimiterHoldSeconds = 0.35;
+    private const float WheelspinFirstGearMinProjUp = 0.28f;
+    private const float WheelspinHighGearMinREff = 0.70f;
+    private const float WheelspinHighGearMinProjUp = 0.42f;
     private const double ManualLimiterHoldSeconds = 0.10;
     private const double ManualAntiLugHoldSeconds = 0.35;
     private const float ManualLimiterRatioThreshold = 0.975f;
@@ -126,13 +130,23 @@ public sealed class ShiftPlanner
 
         // Rule 2: Limiter guard (overrides all holds except drift-hold)
         // Prefer exact native ECU rev-limiter flag when exposed by AC EVO, with RPM-ratio fallback.
+        // During straight-line launch wheelspin (SlipActive), require longer dwell and block upshifts
+        // that would bog down in the next gear (prevents 1 -> 2 -> 3 -> 2 launch bounce-back).
         var limiterThreshold = frame.Throttle >= 0.90f
             ? Math.Min(input.Settings.RLimiter, 0.96f)
             : input.Settings.RLimiter;
         var atLimiter = frame.RpmLimiterActive || r >= limiterThreshold;
-        var requiredLimiterDwell = frame.RpmLimiterActive ? NativeLimiterHoldSeconds : LimiterHoldSeconds;
+        var wheelspinBogRisk = input.SlipActive && (
+            g == 1
+                ? rProjUp < WheelspinFirstGearMinProjUp
+                : rEff < WheelspinHighGearMinREff || rProjUp < Math.Max(dL + 0.04f, WheelspinHighGearMinProjUp));
+        var requiredLimiterDwell = input.SlipActive
+            ? WheelspinLimiterHoldSeconds
+            : frame.RpmLimiterActive
+                ? NativeLimiterHoldSeconds
+                : LimiterHoldSeconds;
 
-        if (g >= 1 && g < input.MaxGear && !input.DriftHold && atLimiter)
+        if (g >= 1 && g < input.MaxGear && !input.DriftHold && !wheelspinBogRisk && atLimiter)
         {
             _limiterDwell += dt;
             if (_limiterDwell >= requiredLimiterDwell && sinceLastShift >= LimiterMinCooldown)
@@ -141,7 +155,7 @@ public sealed class ShiftPlanner
                 return new ShiftDecision(ShiftDecisionKind.Up, 1, ShiftDecisionReason.LimiterGuard);
             }
         }
-        else if (g >= 1 && g < input.MaxGear && !input.DriftHold && r >= limiterThreshold - 0.04f)
+        else if (g >= 1 && g < input.MaxGear && !input.DriftHold && !wheelspinBogRisk && r >= limiterThreshold - 0.04f)
         {
             // Hold dwell across brief rev-limiter fuel-cut dips instead of zeroing immediately
             _limiterDwell = Math.Max(0.0, _limiterDwell - dt * 0.25);

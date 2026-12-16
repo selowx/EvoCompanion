@@ -134,6 +134,22 @@ public sealed class AcEvoFrameMapperTests
         Assert.Null(frameZeroMult.CarFfbMultiplier);
     }
 
+    [Fact]
+    public unsafe void MapFrame_ComputesBodySlipDegFromLocalVelocity()
+    {
+        var phys = new AcEvoPhysics { PacketId = 30, Gear = 3, SpeedKmh = 72f };
+        // vLat = 5.0 m/s, vLong = 18.66 m/s -> atan2(5, 18.66) ≈ +15.0 deg
+        phys.LocalVelocity[0] = 5.0f;
+        phys.LocalVelocity[1] = 0.0f;
+        phys.LocalVelocity[2] = 18.660254f;
+
+        var gfx = new AcEvoGraphics { Status = AcEvoConstants.AcLive };
+        var frame = AcEvoFrameMapper.MapFrame(in phys, in gfx, 1.0, true, 7000f, new AcEvoAdapterOptions());
+
+        Assert.NotNull(frame.BodySlipDeg);
+        Assert.InRange(frame.BodySlipDeg!.Value, 14.5f, 15.5f);
+    }
+
     private static unsafe void WriteAscii(byte* dst, string text)
     {
         var bytes = Encoding.UTF8.GetBytes(text);

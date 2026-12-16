@@ -533,4 +533,110 @@ public sealed class ShiftPlannerCoreTests
 
         Assert.True(downhillDownshifted, "Expected steep downhill coasting to downshift earlier for engine braking.");
     }
+
+    [Fact]
+    public void Evaluate_LaunchWheelspinIn2ndAtLowSpeed_BlocksPrematureShiftTo3rd_WhileAllowing1To2AndGripRedline()
+    {
+        var settings = new TcuSettings { Mode = TcuMode.Sport };
+        var profile = settings.GetProfile(TcuMode.Sport);
+        var curves = profile.CreateEffectiveCurves();
+        var learner = CreateMockCarLearner(); // K1=112.86, K2=68.97, K3=50.16
+        var planner = new ShiftPlanner();
+        var sigFull = new ConditionedSignals(1.0f, 1.0f, 0f, 1.0f, 0f, false, false, 0f);
+
+        // 1) In 2nd gear at 45 km/h with heavy wheelspin hitting limiter (rEff=0.414, rProj(3)=0.301 < D(1)=0.58):
+        // MUST hold 2nd instead of prematurely shifting 2 -> 3 and immediately downshifting 3 -> 2!
+        for (var i = 0; i < 60; i++)
+        {
+            var t = i * 0.01;
+            var fSpin2 = new TelemetryFrame
+            {
+                Timestamp = t,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                Gear = 2,
+                SpeedKmh = 45f,
+                Rpm = 7450f,
+                MaxRpm = 7500f,
+                Throttle = 1.0f,
+                RpmLimiterActive = true
+            };
+            var dec = planner.Evaluate(new PlannerInput
+            {
+                Time = t, Dt = 0.01, Frame = fSpin2, Signals = sigFull, Settings = settings, Profile = profile,
+                Curves = curves, Learner = learner, Holds = TcuHoldFlags.Slip, SlipActive = true,
+                LastShiftTime = -10, LastUpshiftTime = -10, MaxGear = 6, EffectiveMode = TcuMode.Sport
+            });
+            Assert.Equal(ShiftDecisionKind.None, dec.Kind);
+        }
+
+        // 2) In 1st gear at 45 km/h with sustained wheelspin on limiter (rProj(2)=0.414 >= 0.28):
+        // After 0.35 s wheelspin dwell, cleanly upshifts 1 -> 2 to hook up traction!
+        var planner1 = new ShiftPlanner();
+        double? shift1To2At = null;
+        for (var i = 0; i < 45; i++)
+        {
+            var t = i * 0.01;
+            var fSpin1 = new TelemetryFrame
+            {
+                Timestamp = t,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                Gear = 1,
+                SpeedKmh = 45f,
+                Rpm = 7450f,
+                MaxRpm = 7500f,
+                Throttle = 1.0f,
+                RpmLimiterActive = true
+            };
+            var dec = planner1.Evaluate(new PlannerInput
+            {
+                Time = t, Dt = 0.01, Frame = fSpin1, Signals = sigFull, Settings = settings, Profile = profile,
+                Curves = curves, Learner = learner, Holds = TcuHoldFlags.Slip, SlipActive = true,
+                LastShiftTime = -10, LastUpshiftTime = -10, MaxGear = 6, EffectiveMode = TcuMode.Sport
+            });
+            if (dec.Kind == ShiftDecisionKind.Up)
+            {
+                shift1To2At = t;
+                break;
+            }
+        }
+
+        Assert.NotNull(shift1To2At);
+        Assert.InRange(shift1To2At.Value, 0.34, 0.38);
+
+        // 3) Once hooked up in 2nd at real redline (107 km/h, SlipActive=false), native limiter shifts crisply in 0.05 s
+        var plannerGrip = new ShiftPlanner();
+        double? gripShiftAt = null;
+        for (var i = 0; i < 15; i++)
+        {
+            var t = i * 0.01;
+            var fGrip2 = new TelemetryFrame
+            {
+                Timestamp = t,
+                Status = GameStatus.Live,
+                IsFresh = true,
+                Gear = 2,
+                SpeedKmh = 107f,
+                Rpm = 7420f,
+                MaxRpm = 7500f,
+                Throttle = 1.0f,
+                RpmLimiterActive = true
+            };
+            var dec = plannerGrip.Evaluate(new PlannerInput
+            {
+                Time = t, Dt = 0.01, Frame = fGrip2, Signals = sigFull, Settings = settings, Profile = profile,
+                Curves = curves, Learner = learner, SlipActive = false,
+                LastShiftTime = -10, LastUpshiftTime = -10, MaxGear = 6, EffectiveMode = TcuMode.Sport
+            });
+            if (dec.Kind == ShiftDecisionKind.Up)
+            {
+                gripShiftAt = t;
+                break;
+            }
+        }
+
+        Assert.NotNull(gripShiftAt);
+        Assert.InRange(gripShiftAt.Value, 0.04, 0.07);
+    }
 }

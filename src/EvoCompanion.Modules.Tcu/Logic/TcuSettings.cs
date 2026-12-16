@@ -49,6 +49,7 @@ public sealed record TcuSettings
     // Learner & slip (TCU.md §2, §6)
     public float FallbackRatioStep { get; init; } = 0.78f;
     public float SlipThreshold { get; init; } = 0.15f;
+    public bool AutoDriftDetectionEnabled { get; init; } = true;
     public bool DriftMode { get; init; }
     public bool GradeCompensationEnabled { get; init; } = true;
 

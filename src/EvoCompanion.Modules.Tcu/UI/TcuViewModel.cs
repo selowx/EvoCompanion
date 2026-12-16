@@ -29,7 +29,7 @@ public sealed partial class TcuViewModel : ObservableObject, IDisposable
         nameof(SyncWithGameDriveMode), nameof(ReverseGameDriveModeOrder),
         nameof(AdaptiveModeEnabled), nameof(AdaptiveRelaxSeconds), nameof(CruiseDetectionEnabled),
         nameof(BothPaddlesCycleMode), nameof(SuspendInPit),
-        nameof(DriftMode), nameof(GradeCompensationEnabled), nameof(GatesBoundInGame), nameof(PulseMs),
+        nameof(AutoDriftDetectionEnabled), nameof(DriftMode), nameof(GradeCompensationEnabled), nameof(GatesBoundInGame), nameof(PulseMs),
         nameof(UpshiftCurveCsv), nameof(DownshiftCurveCsv)
     };
 
@@ -94,6 +94,7 @@ public sealed partial class TcuViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _cruiseDetectionEnabled = true;
     [ObservableProperty] private bool _bothPaddlesCycleMode;
     [ObservableProperty] private bool _suspendInPit = true;
+    [ObservableProperty] private bool _autoDriftDetectionEnabled = true;
     [ObservableProperty] private bool _driftMode;
     [ObservableProperty] private bool _gradeCompensationEnabled = true;
     [ObservableProperty] private bool _gatesBoundInGame;
@@ -190,6 +191,7 @@ public sealed partial class TcuViewModel : ObservableObject, IDisposable
             CruiseDetectionEnabled = s.CruiseDetectionEnabled;
             BothPaddlesCycleMode = s.BothPaddlesCycleMode;
             SuspendInPit = s.SuspendInPit;
+            AutoDriftDetectionEnabled = s.AutoDriftDetectionEnabled;
             DriftMode = s.DriftMode;
             GradeCompensationEnabled = s.GradeCompensationEnabled;
             GatesBoundInGame = s.GatesBoundInGame;
@@ -266,6 +268,7 @@ public sealed partial class TcuViewModel : ObservableObject, IDisposable
             CruiseDetectionEnabled = CruiseDetectionEnabled,
             BothPaddlesCycleMode = BothPaddlesCycleMode,
             SuspendInPit = SuspendInPit,
+            AutoDriftDetectionEnabled = AutoDriftDetectionEnabled,
             DriftMode = DriftMode,
             GradeCompensationEnabled = GradeCompensationEnabled,
             GatesBoundInGame = GatesBoundInGame,

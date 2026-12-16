@@ -138,6 +138,19 @@ public static class AcEvoFrameMapper
             ? graphics.Electronics.ActivePerformanceMode
             : null;
 
+        float? bodySlipDeg = null;
+        fixed (float* pVel = physics.LocalVelocity)
+        {
+            var vLat = pVel[0];
+            var vLong = pVel[2];
+            if (float.IsFinite(vLat) && float.IsFinite(vLong))
+            {
+                bodySlipDeg = vLong > 2.0f
+                    ? MathF.Atan2(vLat, vLong) * (180f / MathF.PI)
+                    : 0f;
+            }
+        }
+
         return new TelemetryFrame
         {
             Sequence = physics.PacketId,
@@ -170,7 +183,8 @@ public static class AcEvoFrameMapper
             CarFfbMultiplier = float.IsFinite(graphics.CarFfbMultiplier) && graphics.CarFfbMultiplier > 0.05f
                 ? graphics.CarFfbMultiplier
                 : null,
-            PitchRad = float.IsFinite(physics.Pitch) ? physics.Pitch : null
+            PitchRad = float.IsFinite(physics.Pitch) ? physics.Pitch : null,
+            BodySlipDeg = bodySlipDeg
         };
     }
 
