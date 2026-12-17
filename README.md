@@ -36,25 +36,26 @@
 ## Features
 
 ### Realistic Automatic Transmission (`tcu`)
-- **Load-Based Shift Maps:** `Comfort`, `Sport`, and `Track` presets with per-mode **Aggressiveness Offset** (`-15%` to `+15%`), editable 5-point curves, hysteresis, and anti-hunting dwell timers.
-- **Wide-Vehicle Intelligence:** Automatic GT/Race car classifier (`CarCategoryClassifier`) enables TCU on road/supercars and stays off on dedicated GT/Cup/Formula race cars & 1-speed EVs, paired with an online 12-gear ratio learner.
-- **Real-World Driving Physics:** AC EVO **Drive Mode Sync**, optional **ZF8 Adaptive Mode**, sustained highway cruise overdrive bias, squat-compensated road grade bias, multi-gear kickdown with over-rev protection, cornering/lift-off holds, all-4-wheel + TC slip/drift protection, and braking downshifts with ABS guard.
-- **Paddle & H-Shifter Integration:** Temporary paddle override (`ManualTemp`) with live countdown, 97.5% redline + anti-lug guard, and `1.5 s` Right-Paddle hold back to Auto; pure `ManualLocked`; H-shifter **Auto-Yield** and **PRND** selector modes; Sequential and vJoy Direct-Slot output modes.
+- **Load-Based Shift Maps:** `Comfort`, `Sport`, and `Track` presets with per-mode **Shift Aggressiveness** (`-15%` to `+15%`), editable 5-point **Upshift / Downshift RPM Curves**, hysteresis, and anti-hunting dwell timers.
+- **Wide-Vehicle Intelligence:** **Auto-detect road cars** (`CarCategoryClassifier`) enables TCU on road cars and supercars while staying off on dedicated GT/Cup/Formula race cars & 1-speed EVs, paired with an online 12-gear ratio learner.
+- **Real-World Driving Physics:** **Sync with car's in-game Drive Mode** (Comfort / Sport / Track), optional **Adaptive Shifting**, **Highway Cruise Early Upshift**, **Hill & Slope Assist**, **Auto-drift gear hold** (automatic slide + counter-steer detection), launch wheelspin bog-down guard, multi-gear kickdown with over-rev protection, cornering/lift-off holds, and braking downshifts with ABS guard.
+- **Paddle & H-Shifter Integration:** Temporary **Paddle Override** with live countdown, **Prevent stalling & lugging** (plus optional **Auto-upshift at redline**, off by default), and `1.5 s` Right-Paddle hold back to Auto; pure **Manual Mode**; H-shifter **Auto-Pause** and **PRND Selector** modes; **Sequential** and **Direct Gear Slots (vJoy 1–8)** outputs.
+- **Shift Review Logs:** Event-only shift, state, adaptive mode, and drift-hold logging in **Setup & Logs → Logs** and `%APPDATA%\EvoCompanion\logs\`.
 
 ### Auto Turn Indicator Canceller (`blinker`)
-- **Mechanical Stalk Simulation:** Configurable **Arm** (`50°`) and **Return** (`18°`) angles with arm dwell and online steering-lock estimation across road and race racks.
-- **Native Telemetry + Shadow Fallback:** Reads AC EVO's live indicator telemetry automatically, with a physical-button shadow fallback if telemetry isn't available.
-- **Highway & Safety Handling:** Optional **Comfort** motorway lane-change auto-cancel, clean rapid Left ↔ Right switching, and full **Hazard Light** protection.
+- **Mechanical Stalk Simulation:** Configurable **Minimum Turn Angle** (`50°`) and **Straighten Angle to Cancel** (`18°`) with **Scale angles with car steering lock** across road and race racks.
+- **Game Telemetry + Button Tracking Fallback:** Reads AC EVO's live turn-signal telemetry automatically, with a button-tracking fallback if telemetry isn't available.
+- **Highway & Safety Handling:** Optional **Lane-Change Auto-Cancel**, clean rapid Left ↔ Right switching, and full **Hazard Light** protection.
 
 ### Force Feedback Helpers (`ffb`)
-- **333 Hz Clipping Monitor:** Instant load bar, floating white peak-hold tick, vertical `95%` clip marker, and 5 s / session / filtered clip percentages.
-- **Outlier-Filtered Auto-Gain Advisor:** Filters crashes, wall hits, and extreme kerbs using a 4-trigger Impact Detector, centered Hampel spike filter, and straight-line active-load gate, with live auto-sync to AC EVO's per-car FFB multiplier.
-- **Calibration & Optional Nudger:** Non-modal Calibration Wizard and an optional safe-moment **Hotkey Nudger** (`±30%` session cap, off by default).
+- **333 Hz Clipping Monitor:** Instant load bar, floating white peak-hold tick, vertical `95%` **Clipping Threshold** marker, and 5 s / session / filtered clip percentages.
+- **Outlier-Filtered Auto-Gain Advisor:** Filters crashes, wall hits, and extreme kerbs using a 4-trigger Impact Detector, centered Hampel spike filter, and **Ignore straightaways in FFB meter**, with **Auto-sync per-car FFB gain from AC EVO**.
+- **Calibration & Optional Auto-Adjust:** Non-modal **FFB Hotkey Step Calibration Wizard** and optional **Auto-adjust in-game FFB gain** (`±30%` session cap, off by default).
 
 ### Click-Through HUD Overlays & Passive Hardware
 - **Motorsport Carbon HUD Suite:** Three focus-safe overlays (**TCU Gear + Live RPM Shift Bar + Manual Countdown**, **Vector Turn Indicator + Arm Progress**, **FFB Clipping Meter**) using `WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`.
-- **Smart Visibility & Precision Edit Mode:** **Live-only** menu/pause hiding, optional Blinker auto-hide when OFF, live Opacity/Scale sliders, `20 px` snap grid with center crosshairs, arrow-key pixel nudging, and global `ESC` to lock.
-- **Passive Hardware & Unified Kill Switch:** `Background | NonExclusive` DirectInput reader (excludes `vJoy` to prevent loops), low-level keyboard hook (`LLKHF_INJECTED` ignored), filtered 1-click `Bind` / `Bind Key` UI, and a unified top-bar **Outputs Active / OUTPUTS PAUSED** safety switch with fail-safe `ReleaseAll()`.
+- **Smart Visibility & Precision Edit Mode:** **Hide in menus & pause (Live only)**, optional **Auto-hide Turn Blinker when OFF**, live Opacity/Scale sliders, `20 px` snap grid with center crosshairs, arrow-key pixel nudging, and global `ESC` to lock.
+- **Passive Hardware, Multi-Button Combos & Safety Switch:** `Background | NonExclusive` DirectInput reader (excludes `vJoy` to prevent loops), low-level keyboard hook (`LLKHF_INJECTED` ignored), 1-click **Bind** (supports 2–4 button/key chords) / **Bind Key** UI, and a unified top-bar **Outputs Active / OUTPUTS PAUSED** safety switch with fail-safe `ReleaseAll()`.
 
 > [!IMPORTANT]
 > EvoCompanion opens AC EVO shared memory strictly **read-only** (`MemoryMappedFileRights.Read`) only after `AssettoCorsaEVO` is running, never pre-creates mappings, never injects DLLs or modifies game files, and never locks DirectInput FFB devices. Enforced automatically on every build by `ForbiddenApiTests`.
@@ -95,7 +96,7 @@ EvoCompanion/
 ├── tools/
 │   ├── EvoCompanion.Probe/            # Live AC EVO shared memory, DirectInput & output CLI probe
 │   └── EvoCompanion.DevHost/          # Headless Mock / Replay module host CLI
-├── tests/                             # 243 automated unit, golden-trace, soak & architecture guardrail tests
+├── tests/                             # 301 automated unit, golden-trace, soak & architecture guardrail tests
 ├── docs/
 │   ├── acevo/                         # MIT-sourced AC EVO C++ header & live field verification report
 │   ├── specs/                         # Algorithm & state-machine specs (TCU, Blinker, FFB)
@@ -119,7 +120,7 @@ EvoCompanion/
 ### Commands
 
 ```powershell
-# Build with warnings-as-errors and run all 243 automated unit + architecture tests
+# Build with warnings-as-errors and run all 301 automated unit + architecture tests
 ./build.ps1
 
 # Run the 10-virtual-hour soak test across all 3 modules
@@ -138,10 +139,11 @@ dotnet run --project tools/EvoCompanion.DevHost -- --scenario lap --modules tcu,
 
 ### Configuration & Profiles
 
-Settings and per-car profiles are stored as JSON in `%APPDATA%\EvoCompanion\`:
+Settings, logs, and per-car profiles are stored in `%APPDATA%\EvoCompanion\`:
 - `settings.json` — global app settings, overlay layout, and module defaults
-- `bindings.json` — logical input and output bindings
-- `cars/<carId>.json` — automatic per-car overrides, learned TCU gear ratios, and FFB notes
+- `bindings.json` — logical input, multi-button combo, and output bindings
+- `cars/<carId>.json` — automatic per-car overrides, learned TCU gear ratios, and FFB advisor stats
+- `logs/evocompanion-YYYYMMDD.log` — connection, drive-mode sync, and TCU shift review logs
 
 ### Credits & License
 
